@@ -38,3 +38,8 @@
 .glance-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .glance-modal-text { width: 100%; font: 14px/1.5 var(--font); resize: vertical; }
 .glance-modal-result:empty { display: none; }
+
+/* v12: the measured constant, one full-width band between the cards and Best affiliates. */
+.glance-band { border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(14px, 1.4vw, 22px) clamp(16px, 1.6vw, 26px); background: var(--accent-soft); text-align: center; }
+.glance-band-line { font-size: clamp(17px, 1.6vw, 24px); margin: 0 0 4px; line-height: 1.35; }
+.glance-band-line strong { color: var(--accent); white-space: nowrap; }

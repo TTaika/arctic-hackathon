@@ -105,5 +105,35 @@ export function computeOpportunity(sim, ranking) {
       reachableShare: share(reachable, ds.length),
     };
   }
+  if (out.bought) {
+    // v12 basis: rates when one of the product's own pages was among the pages read, and when not.
+    const owned = new Set(ranking.sources.filter((s) => s.class === 'owned').map((s) => s.domain));
+    const named = new Set(sim.queries.filter((q) => q.namesProduct).map((q) => q.id));
+    const ds = sim.decisions.filter((d) => !named.has(d.queryId));
+    const isFound = (d) => d.readUrls.some((u) => owned.has(domainOf(u)));
+    const f = ds.filter(isFound);
+    const nf = ds.filter((d) => !isFound(d));
+    out.bought.basis = {
+      purchases: ds.length,
+      products: 1,
+      boughtWhenFound: share(f.filter((d) => d.customerChosen).length, f.length),
+      boughtWhenNotFound: share(nf.filter((d) => d.customerChosen).length, nf.length),
+      consideredWhenFound: share(f.filter((d) => d.customerChosen || d.customerConsidered).length, f.length),
+      consideredWhenNotFound: share(nf.filter((d) => d.customerChosen || d.customerConsidered).length, nf.length),
+    };
+  }
+  // v12 timeline: one row per simulated date. The mock only has purchases on the latest date, so
+  // earlier rows scale today's purchase rates by that date's share of searches with an own page.
+  if (sim.dates?.length >= 2 && out.bought) {
+    const b = out.bought;
+    const ownedDomains = new Set(ranking.sources.filter((s) => s.class === 'owned').map((s) => s.domain));
+    const last = Math.max(out.found.nowShare, 0.0001);
+    out.timeline = sim.dates.map((asOf) => {
+      const rs = runs.filter((r) => r.asOf === asOf);
+      const foundShare = share(rs.filter((r) => r.hits.some((h) => ownedDomains.has(h.domain))).length, rs.length);
+      const k = foundShare / last;
+      return { asOf, purchases: b.total, foundShare, consideredShare: Math.min(1, b.consideredShare * k), boughtShare: Math.min(1, b.nowShare * k) };
+    });
+  }
   return out;
 }
