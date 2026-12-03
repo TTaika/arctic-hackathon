@@ -218,8 +218,13 @@ export function render(root, ctx) {
   const full = all
     .filter((s) => s.class === ui.tab)
     .sort((x, y) => (ui.tab === 'independent' ? y.score - x.score : y.metrics.appearances - x.metrics.appearances));
-  const limit = ui.shown[ui.tab] || PAGE;
-  const list = full.slice(0, limit);
+  const rankOf = new Map(full.map((s, i) => [s.domain, i + 1]));
+  const offerCount = full.filter((s) => s.offer).length;
+  const offerOnly = ui.tab === 'independent' && offerCount > 0 && ui.offerOnly !== false;
+  const view = offerOnly ? full.filter((s) => s.offer) : full;
+  const pageKey = ui.tab + (offerOnly ? ':offer' : '');
+  const limit = ui.shown[pageKey] || PAGE;
+  const list = view.slice(0, limit);
   const searches = a.simulation?.stats?.done ?? null;
 
   const tabs = h(
@@ -246,6 +251,17 @@ export function render(root, ctx) {
     );
   }
 
+  if (ui.tab === 'independent' && offerCount > 0) {
+    root.append(
+      h(
+        'div',
+        { class: 'sources-tabs', role: 'group', 'aria-label': 'Offer filter' },
+        h('button', { class: `sources-tab ${offerOnly ? 'active' : ''}`, onclick: () => ((ui.offerOnly = true), ctx.rerender()) }, `With an offer (${offerCount})`),
+        h('button', { class: `sources-tab ${offerOnly ? '' : 'active'}`, onclick: () => ((ui.offerOnly = false), ctx.rerender()) }, `All independent (${full.length})`),
+      ),
+    );
+  }
+
   const tabHint = TABS.find(([k]) => k === ui.tab)[2];
   if (!list.length) {
     root.append(
@@ -261,7 +277,7 @@ export function render(root, ctx) {
   const showCited = full.some((s) => s.metrics.citedIn != null);
   const cols = (showSelect ? 9 : 6) + (showCited ? 1 : 0);
   const body = [];
-  list.forEach((s, i) => {
+  list.forEach((s) => {
     const m = s.metrics;
     const open = ui.open.has(s.domain);
     const toggle = () => {
@@ -286,7 +302,7 @@ export function render(root, ctx) {
       h(
         'tr',
         { class: `sources-row ${open ? 'open' : ''}`, onclick: toggle, tabindex: 0, onkeydown: (e) => (e.key === 'Enter' ? toggle() : null) },
-        h('td', { class: 'num sources-rank' }, `${open ? '▾' : '▸'} ${i + 1}`),
+        h('td', { class: 'num sources-rank' }, `${open ? '▾' : '▸'} ${rankOf.get(s.domain)}`),
         h('td', {}, h('div', { class: 'sources-domain' }, s.domain), badge(kindLabel(s.kind), s.class)),
         ui.tab === 'independent' ? h('td', {}, scoreCell(s.score)) : null,
         h('td', {}, trendBadge(m.trend), ' ', sparkline(m.timeline || [], { width: 72, height: 22 })),
@@ -301,9 +317,9 @@ export function render(root, ctx) {
     if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: cols }, detail(s))));
   });
 
-  const more = full.length - list.length;
+  const more = view.length - list.length;
   root.append(
-    h('p', { class: 'small muted' }, `${tabHint}. Click a row for the evidence.${more > 0 ? ` Showing ${list.length} of ${full.length}.` : ''}`),
+    h('p', { class: 'small muted' }, `${tabHint}. Click a row for the evidence.${more > 0 ? ` Showing ${list.length} of ${view.length}.` : ''}`),
     h(
       'table',
       { class: 'sources-table' },
@@ -333,7 +349,7 @@ export function render(root, ctx) {
       h(
         'p',
         {},
-        h('button', { class: 'btn', onclick: () => ((ui.shown[ui.tab] = limit + PAGE), ctx.rerender()) }, `Show ${Math.min(PAGE, more)} more`),
+        h('button', { class: 'btn', onclick: () => ((ui.shown[pageKey] = limit + PAGE), ctx.rerender()) }, `Show ${Math.min(PAGE, more)} more`),
         h('span', { class: 'muted small' }, ` ${more} not shown`),
       ),
     );
