@@ -1,6 +1,6 @@
 // Section: 7 · Sales feedback. Shows: sync-sales, focus, rerun.
 // Contract: see the header of ../app.js. Shapes: shared/types.ts.
-import { h, sectionHead, empty, errorBox, badge, testBadge, money, num, toast } from '../ui.js';
+import { h, sectionHead, empty, errorBox, badge, dataBadge, testBadge, isDemo, demoBanner, money, num, toast } from '../ui.js';
 
 function weightChips(obj) {
   const entries = Object.entries(obj ?? {}).filter(([, v]) => v != null);
@@ -48,6 +48,7 @@ export function render(root, ctx) {
   root.replaceChildren();
   if (!a || !a.ranking) return;
   const ui = (ctx.ui.sales ??= { syncing: false, rerunning: false, error: null });
+  const demo = ctx.affiliateMode === 'demo';
 
   async function sync() {
     ui.syncing = true;
@@ -83,8 +84,8 @@ export function render(root, ctx) {
     sectionHead(
       '7 · Sales feedback',
       'Sales feedback',
-      'What your invited partners sold in CREEM, and where the next round should look.',
-      h('button', { disabled: ui.syncing, onclick: sync }, ui.syncing ? 'Syncing…' : 'Sync sales from CREEM'),
+      demo ? 'Test sales made by this app, and where the next round should look.' : 'What your invited partners sold in CREEM, and where the next round should look.',
+      h('button', { disabled: ui.syncing, onclick: sync }, ui.syncing ? (demo ? 'Loading…' : 'Syncing…') : demo ? 'Load test sales' : 'Sync sales from CREEM'),
     ),
   );
   if (ui.error) root.append(errorBox('Sales step failed', ui.error));
@@ -98,11 +99,13 @@ export function render(root, ctx) {
       ),
     );
   } else {
+    const showLink = sales.some((s) => s.referralLink);
     root.append(
+      ...(demo || sales.some(isDemo) ? [demoBanner()] : []),
       h(
         'table',
         {},
-        h('thead', {}, h('tr', {}, ...['Partner', 'Status', 'Clicks', 'Conversions', 'Earnings', 'Referral link'].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ...['Partner', 'Status', 'Clicks', 'Conversions', 'Earnings', ...(showLink ? ['Referral link'] : [])].map((t) => h('th', {}, t)))),
         h(
           'tbody',
           {},
@@ -110,16 +113,14 @@ export function render(root, ctx) {
             h(
               'tr',
               {},
-              h('td', {}, h('strong', {}, s.domain || s.name), s.testData ? [' ', testBadge()] : null),
+              h('td', {}, h('strong', {}, s.domain || s.name), s.testData || isDemo(s) ? [' ', dataBadge(s)] : null),
               h('td', {}, badge(s.status, s.status)),
               h('td', { class: 'num' }, num(s.clicks)),
               h('td', { class: 'num' }, num(s.conversions)),
-              h('td', { class: 'num' }, money(s.earningsCents, s.currency), s.testData ? [' ', testBadge('test')] : null),
-              h(
-                'td',
-                {},
-                s.referralLink ? h('a', { href: s.referralLink, target: '_blank', rel: 'noopener', class: 'mono small' }, s.referralCode || 'link') : '–',
-              ),
+              h('td', { class: 'num' }, money(s.earningsCents, s.currency), s.testData || isDemo(s) ? [' ', isDemo(s) ? dataBadge(s) : testBadge('test')] : null),
+              showLink
+                ? h('td', {}, s.referralLink ? h('a', { href: s.referralLink, target: '_blank', rel: 'noopener', class: 'mono small' }, s.referralCode || 'link') : '')
+                : null,
             ),
           ),
         ),
@@ -128,12 +129,14 @@ export function render(root, ctx) {
   }
 
   const f = a.focus;
+  const focusDemo = demo || sales.some(isDemo);
   if (f) {
     root.append(
       h(
         'div',
         { class: 'sales-block' },
-        h('h3', {}, `Focus for round ${f.round}`, ' ', f.testData ? testBadge() : null),
+        h('h3', {}, `Focus for round ${f.round}`, ' ', focusDemo ? dataBadge({ source: 'demo' }) : f.testData ? testBadge() : null),
+        focusDemo ? demoBanner() : null,
         f.reasons?.length
           ? h('ul', { class: 'sales-reasons' }, ...f.reasons.map((r) => h('li', {}, r)))
           : h('p', { class: 'muted' }, 'No sales yet, so no change of direction.'),
@@ -159,6 +162,7 @@ export function render(root, ctx) {
         'div',
         { class: 'sales-block' },
         h('h3', {}, `What changed since round ${a.round - 1}`),
+        focusDemo ? demoBanner() : null,
         sf?.reasons?.length ? h('ul', { class: 'sales-reasons' }, ...sf.reasons.map((r) => h('li', {}, r))) : null,
         changes(a, ctx.previous),
       ),

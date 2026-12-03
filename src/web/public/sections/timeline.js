@@ -20,7 +20,15 @@ function heatRow(src, dates) {
   );
 }
 
+const compactHead = (d, i) => {
+  const dt = new Date(d + 'T00:00:00Z');
+  const m = dt.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const showYear = i === 0 || dt.getUTCMonth() === 0;
+  return h('th', { class: 'timeline-date', title: month(d) }, m.slice(0, 3), h('span', { class: 'timeline-year' }, showYear ? String(dt.getUTCFullYear()) : ''));
+};
+
 function table(title, rows, dates, note) {
+  const compact = dates.length > 12;
   return h(
     'div',
     { class: 'timeline-block' },
@@ -31,8 +39,8 @@ function table(title, rows, dates, note) {
       { class: 'timeline-scroll' },
       h(
         'table',
-        { class: 'timeline-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Source'), ...dates.map((d) => h('th', { class: 'timeline-date', title: d }, month(d))), h('th', {}, 'Trend'))),
+        { class: `timeline-table${compact ? ' is-compact' : ''}` },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Source'), ...dates.map((d, i) => (compact ? compactHead(d, i) : h('th', { class: 'timeline-date', title: d }, month(d)))), h('th', {}, 'Trend'))),
         h('tbody', {}, rows.map((s) => heatRow(s, dates))),
       ),
     ),
@@ -79,6 +87,11 @@ export function render(root, ctx) {
       ),
     );
     if (ui.showOut) root.append(table('Out-of-reach sources', out, dates, 'Competitors and others that could never be partners. A benchmark.'));
+  }
+
+  const notes = (a.ranking?.notes || []).filter(Boolean);
+  if (notes.length) {
+    root.append(h('div', { class: 'timeline-notes' }, h('h4', {}, 'How to read this ranking'), h('ul', {}, notes.map((n) => h('li', {}, n)))));
   }
 
   const qs = sim.queries || [];
