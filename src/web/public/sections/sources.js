@@ -1,6 +1,6 @@
 // Section: 5 · Ranked independent sources. Shows: score, breakdown, reasons, evidence, offer.
 // Contract: see the header of ../app.js. Shapes: shared/types.ts.
-import { h, sectionHead, empty, badge, sparkline, testBadge, num, pct, money } from '../ui.js';
+import { h, sectionHead, empty, badge, sparkline, testBadge, dataBadge, num, pct, money } from '../ui.js';
 
 const TABS = [
   ['independent', 'Independent', 'Could become affiliates'],
@@ -26,7 +26,8 @@ const humanize = (f) => {
     .toLowerCase();
   return t ? t[0].toUpperCase() + t.slice(1) : '–';
 };
-const factorLabel = (f) => FACTOR_LABELS[f] || humanize(f);
+let demoMode = false; // set per render from ctx.affiliateMode
+const factorLabel = (f) => (demoMode && f === 'sales' ? 'Sales (test data)' : FACTOR_LABELS[f] || humanize(f));
 const factorColor = (f) => {
   if (FACTOR_COLORS[f]) return FACTOR_COLORS[f];
   if (!extraColors.has(f)) extraColors.set(f, EXTRA_COLORS[extraColors.size % EXTRA_COLORS.length]);
@@ -176,7 +177,8 @@ function detail(s) {
           ? h(
               'div',
               { class: 'sources-block' },
-              h('h3', {}, 'Sales ', m.sales.testData ? testBadge() : null),
+              h('h3', {}, demoMode ? 'Sales (test data) ' : 'Sales ', demoMode ? dataBadge({ source: 'demo' }) : m.sales.testData ? testBadge() : null),
+              demoMode ? h('p', { class: 'small muted' }, 'Made by this app to show the loop, not a real sale.') : null,
               h('p', {}, `${m.sales.clicks} clicks · ${m.sales.conversions} sales · ${money(m.sales.earningsCents, m.sales.currency)} earned`),
             )
           : null,
@@ -205,6 +207,7 @@ function detail(s) {
 
 /** @param {HTMLElement} root @param {any} ctx */
 export function render(root, ctx) {
+  demoMode = ctx.affiliateMode === 'demo';
   const a = ctx.analysis;
   root.replaceChildren();
   const ranking = a?.ranking;
