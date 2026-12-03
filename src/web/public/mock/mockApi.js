@@ -1,6 +1,7 @@
 // Mock API with the same interface as realApi in ../api.js. Variant: '1' (full), 'thin', 'long', 'creem', 'error'.
 // Backed by fixture.js. State lives in memory for the page's lifetime.
 import { PRODUCT, PROFILE, DATES, TODAY, buildSimulation, rankSources, makeSales, makeFocus, buildLongSimulation, longDefsOnce, LONG_OPTIONS } from './fixture.js';
+import { computeOpportunity } from './opportunity.js';
 
 const RUN_MS = 8000;
 const STAGES = [
@@ -202,7 +203,8 @@ export function createMockApi(variant) {
 
     getAnalysis: async (id) => {
       await delay(80);
-      return view(lookup(id));
+      const v = view(lookup(id));
+      return v?.ranking && v?.simulation ? { ...v, opportunity: computeOpportunity(v.simulation, v.ranking) } : v;
     },
 
     sendInvites: async (id, domains) => {

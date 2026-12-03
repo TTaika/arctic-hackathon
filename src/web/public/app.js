@@ -19,9 +19,11 @@ import * as health from './sections/health.js';
 import * as pricing from './sections/pricing.js';
 import * as watch from './sections/watch.js';
 import * as decisions from './sections/decisions.js';
+import * as glance from './sections/glance.js';
 
 const SECTIONS = [
   ['start', start, 'Product'],
+  ['glance', glance, 'At a glance'],
   ['progress', progress, 'Simulation'],
   ['visibility', visibility, 'Visibility'],
   ['decisions', decisions, 'Purchases'],
