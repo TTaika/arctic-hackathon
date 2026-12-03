@@ -1,1 +1,6 @@
 /* Styles for sections/owned.js. Prefix classes with .owned- */
+.owned-list { display: flex; flex-direction: column; gap: 12px; }
+.owned-item h3 { margin: 6px 0 4px; }
+.owned-page { font-size: 13px; word-break: break-all; }
+.owned-evidence { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.owned-q { background: #eef0f3; border-radius: 6px; padding: 1px 8px; }
