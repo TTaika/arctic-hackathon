@@ -508,6 +508,14 @@ export interface Opportunity {
     /** Purchases in which the agent chose the customer's product. */
     now: number;
     nowShare: number;
+    /** v10. Purchases in which the agent weighed the customer's product (chosen ones included). */
+    considered: number;
+    consideredShare: number;
+    /**
+     * v10. The best case: the agent finds the product in every purchase, and picks it as often as
+     * it does today when it weighs it (`now / considered`). An estimate. Absent when `considered` is 0.
+     */
+    optimal?: { considered: number; consideredShare: number; bought: number; boughtShare: number };
     /** Purchases in which the agent never weighed the customer's product: it did not find it. */
     notConsidered: number;
     notConsideredShare: number;

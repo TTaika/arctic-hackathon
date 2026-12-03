@@ -49,6 +49,9 @@ describe('computeOpportunity', () => {
 
   it('counts purchases on searches that do not name the product', () => {
     expect(o.bought).toMatchObject({ total: 2, now: 1, notConsidered: 1, reachable: 1 });
+    // Today: weighed in 1 of 2 and bought in that one. Best case: weighed in both, bought at the same rate.
+    expect(o.bought).toMatchObject({ considered: 1, consideredShare: 0.5 });
+    expect(o.bought?.optimal).toEqual({ considered: 2, consideredShare: 1, bought: 2, boughtShare: 1 });
   });
 
   it('gives zero shares, not NaN, for an empty simulation', () => {

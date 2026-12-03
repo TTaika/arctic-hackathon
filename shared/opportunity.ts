@@ -102,10 +102,18 @@ export function computeOpportunity(sim: Simulation, ranking: RankingResult): Opp
         !d.customerChosen &&
         d.readUrls.some((u) => offered.has(key(domainOf(u)))),
     ).length;
+    const considered = decisions.filter((d) => d.customerChosen || d.customerConsidered).length;
+    const winRate = share(won, considered);
     out.bought = {
       total: decisions.length,
       now: won,
       nowShare: share(won, decisions.length),
+      considered,
+      consideredShare: share(considered, decisions.length),
+      optimal:
+        considered > 0
+          ? { considered: decisions.length, consideredShare: 1, bought: Math.round(decisions.length * winRate), boughtShare: winRate }
+          : undefined,
       notConsidered,
       notConsideredShare: share(notConsidered, decisions.length),
       reachable,

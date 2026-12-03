@@ -1,6 +1,6 @@
 # Contract
 
-Version: v9
+Version: v10
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -65,6 +65,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v10: `Opportunity.bought` gains `considered`, `consideredShare` and `optimal` (the best case: found in every purchase, bought at today's rate when considered). Additions only.
 - v9: `ProductInput.ownedDomains` (optional): further domains the customer controls, such as a former brand's site. `src/main.ts` adds them to `profile.ownedDomains` after profiling. Additions only.
 - v8: headline numbers. New type `Opportunity`; `GET /api/analyses/:id` adds `opportunity` (result shares by class, searches found now and with the proposed affiliates, purchases won and reachable, best affiliates with the reach each adds) when a ranking exists. Computed by `shared/opportunity.ts`, not stored. Additions only.
 - v7: demo affiliate mode. New type `DataSource`; `InviteResult.source`, `AffiliateSales.source`, `Analysis.affiliateMode`, `affiliateMode` in health. `invites` and `sync-sales` return labelled test data unless `AFFILIATE_MODE=creem`.
