@@ -12,6 +12,8 @@ import type {
 } from '../../shared/types.ts';
 import { isInboxAlias } from './alias.ts';
 
+export { draftOutreach } from './outreach.ts';
+
 const MODE = 'test' as const;
 
 type ProductRequest = Parameters<Creem['products']['create']>[0]['createProductRequestEntity'];
