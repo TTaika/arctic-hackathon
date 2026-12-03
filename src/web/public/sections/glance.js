@@ -64,11 +64,22 @@ function howManyFind(f) {
   );
 }
 
-function howManyBuy(b) {
-  const o = b.optimal;
+function howManyBuy(b, f) {
+  // v11: the second column is the estimate with all proposed affiliates on board. Its counts are
+  // rounded estimates, so that column shows percentages only.
+  const w = b.withAffiliates;
   const figure = (label, share, count) =>
-    h('div', { class: 'glance-buy-figure' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value' }, p(share)), h('div', { class: 'stat-note' }, `${n(count)} of ${n(b.total)}${label === 'Bought' ? ' simulated purchases' : ''}`));
+    h(
+      'div',
+      { class: 'glance-buy-figure' },
+      h('div', { class: 'stat-label' }, label),
+      h('div', { class: 'stat-value' }, p(share)),
+      // An empty note keeps both columns' figures on the same lines.
+      h('div', { class: 'stat-note' }, count == null ? '\u00a0' : `${n(count)} of ${n(b.total)}${label === 'Bought' ? ' simulated purchases' : ''}`),
+    );
   const dash = (label) => h('div', { class: 'glance-buy-figure' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value muted' }, '–'));
+  const points = w ? Math.round((w.boughtShare - b.nowShare) * 100) : null;
+  const searchGain = Math.round((f.withAffiliatesShare - f.nowShare) * 100);
   return h(
     'div',
     { class: 'card glance-card' },
@@ -81,12 +92,17 @@ function howManyBuy(b) {
       h(
         'div',
         { class: 'glance-up-col' },
-        h('div', { class: 'glance-col-title' }, 'Optimal: every agent finds you'),
-        o ? figure('Bought', o.boughtShare, o.bought) : dash('Bought'),
-        o ? figure('Considered', o.consideredShare, o.considered) : dash('Considered'),
+        h('div', { class: 'glance-col-title' }, `With the ${n(f.affiliates)} proposed affiliates: up to`),
+        w ? figure('Bought', w.boughtShare) : dash('Bought'),
+        w ? figure('Considered', w.consideredShare) : dash('Considered'),
       ),
     ),
-    h('p', { class: 'small muted' }, `Simulated buying agents. Optimal assumes today's rate of buying when considered (${n(b.now)} of ${n(b.considered)}).`),
+    points == null ? null : h('p', { class: 'glance-gain' }, `${points >= 0 ? '+' : ''}${points} percentage points bought`),
+    h(
+      'p',
+      { class: 'small muted' },
+      `Estimate from simulated buying agents: the affiliates add you to ${searchGain} % more searches, and the agent buys at today's rate when it considers you (${n(b.now)} of ${n(b.considered)}).`,
+    ),
   );
 }
 
@@ -151,7 +167,7 @@ export function render(root, ctx) {
       'div',
       { class: 'glance' },
       whatAgentsRead(o.results),
-      h('div', { class: 'grid grid-2' }, howManyFind(o.found), o.bought ? howManyBuy(o.bought) : null),
+      h('div', { class: 'grid grid-2' }, howManyFind(o.found), o.bought ? howManyBuy(o.bought, o.found) : null),
       bestAffiliates(o, ctx),
     ),
   );
