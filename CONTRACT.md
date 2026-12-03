@@ -1,6 +1,6 @@
 # Contract
 
-Version: v4
+Version: v5
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -45,10 +45,11 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 | `GET /api/analyses/:id` | | `Analysis`. Poll it once a second while `status` is not `done` or `error`. |
 | `POST /api/analyses/:id/invites` | `{ domains: string[] }` | `InviteResult[]`. Sends CREEM invitations to aliases of `INVITE_INBOX`. |
 | `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. Reads CREEM, re-ranks with sales, computes the focus. |
+| `POST /api/analyses/:id/rerank` | | `{ ok, sources }`. Ranks the stored simulation again with the current code. No new searches. |
 | `POST /api/analyses/:id/rerun` | | `201 { id }` of the next round, steered by the parent's `focus`. |
 | `POST /api/analyses/:id/watch` | | `Watch`. Creates or reuses one Keenable monitor for the category and returns the new pages it found. Call it again to refresh. Also stored as `analysis.watch`. |
-| `POST /api/analyses/:id/outreach` | `{ domain }` | `Outreach`. Drafts the personal message for that source. Wired once the CREEM sector delivers. |
-| `POST /api/creem/subscribe-checkout` | | `{ checkoutUrl, mode }` for our own subscription. Wired once the CREEM sector delivers. |
+| `POST /api/analyses/:id/outreach` | `{ domain }` | `Outreach`. Drafts the personal message for that source. |
+| `POST /api/creem/subscribe-checkout` | | `{ checkoutUrl, mode }` for our own subscription. |
 | `GET /api/creem/status` | | `CreemStatus` |
 | `POST /api/creem/test-checkout` | `{ affiliateCode }` | `{ checkoutUrl, mode }` |
 
@@ -62,6 +63,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v5: `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout` are live. New endpoint `POST /api/analyses/:id/rerank`.
 - v4: simulated purchases. New type `AgentDecision`; `Simulation.decisions`, `SimApi.simulateDecisions`, `SourceMetrics.citedIn`, `Visibility.purchases`, score factor `influence`. All optional; additions only.
 - v3: `Outreach` type, `CreemApi.draftOutreach`, `CreemApi.createSubscriptionCheckout`, endpoints `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout`. Additions only.
 - v2: Keenable Monitors. New types `Watch`, `WatchPage`; `Analysis.watch`; endpoint `POST /api/analyses/:id/watch`. `keenable` SDK added. Nothing removed or changed.

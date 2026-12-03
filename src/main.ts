@@ -202,6 +202,15 @@ app.post('/api/analyses/:id/sync-sales', async (c) => {
   return c.json({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
 });
 
+// Ranks the stored simulation again with the current ranking code. No new searches.
+app.post('/api/analyses/:id/rerank', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.simulation) return c.json({ error: 'analysis not found or not simulated yet' }, 404);
+  a.ranking = await rank.rankSources(a.simulation, { sales: a.sales });
+  save(a);
+  return c.json({ ok: true, sources: a.ranking.sources.length });
+});
+
 // Starts the next round: the same product, steered by the focus learned from sales.
 app.post('/api/analyses/:id/rerun', (c) => {
   const parent = analyses.get(c.req.param('id'));
@@ -231,6 +240,19 @@ app.post('/api/analyses/:id/watch', async (c) => {
   save(a);
   return c.json(watch);
 });
+
+// Drafts the personal message that goes with a CREEM invitation. A human sends it.
+app.post('/api/analyses/:id/outreach', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.ranking || !a.profile) return c.json({ error: 'analysis not found or not ranked yet' }, 404);
+  const { domain } = (await c.req.json()) as { domain: string };
+  const source = a.ranking.sources.find((x) => x.domain === domain);
+  if (!source?.offer) return c.json({ error: 'this source has no offer' }, 400);
+  return c.json(await creem.draftOutreach(a.profile, source));
+});
+
+// A CREEM checkout for our own subscription.
+app.post('/api/creem/subscribe-checkout', async (c) => c.json(await creem.createSubscriptionCheckout()));
 
 app.get('/api/creem/status', async (c) => c.json(await creem.status()));
 

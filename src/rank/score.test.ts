@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AffiliateSales, SourceMetrics } from '../../shared/types.ts';
 import type { ScoreInput } from './internal.ts';
-import { DEFAULT_WEIGHTS, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
+import { DEFAULT_WEIGHTS, evidenceConfidence, salesByDomain, salesValue, scoreSource, TIERS, weightsFor } from './score.ts';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -129,11 +129,72 @@ describe('scoreSource', () => {
     const by = Object.fromEntries(out.breakdown.map((f) => [f.factor, f.explanation]));
     expect(by.reach).toBe('Appeared in 14 of 24 queries (58 %).');
     expect(by.persistence).toBe('Seen on 7 of 8 dates, steady.');
+    expect(by.gapCoverage).toContain('Filled 10 of the 120 searches where the customer did not appear (8 %)');
     expect(by.gapCoverage).toContain('10 of its 20 appearances');
   });
 
+  it('gapCoverage measures the blind spot filled, not just the share of its own appearances', () => {
+    const w = weightsFor(false);
+    const gap = (over: Partial<ScoreInput>, m: Partial<SourceMetrics> = {}) =>
+      scoreSource(input(over, m), w).breakdown.find((f) => f.factor === 'gapCoverage')!.value;
+    // One sighting, all of it in a gap: share 100 %, but it fills 1 of 120 gap searches.
+    const oneOff = gap({ gapCoverage: 1, gapAppearances: 1 }, { appearances: 1 });
+    const broad = gap({ gapCoverage: 0.6, gapAppearances: 60 }, { appearances: 100 });
+    expect(oneOff).toBeLessThan(0.3);
+    expect(broad).toBeGreaterThan(oneOff);
+    expect(gap({ totals: { searches: 192, queries: 24, dates: 8, gapSearches: 0 } })).toBe(0);
+  });
+
+  it('discounts position, relevance, partner fit and gap coverage for a one-off and says so', () => {
+    const oneOff = scoreSource(
+      input({}, { appearances: 1, position: 1, avgRank: 1, bestRank: 1, timeline: [0, 0, 0, 0, 0, 0, 0, 1], trend: 'one-off' }),
+      weightsFor(false),
+    );
+    const conf = evidenceConfidence(1, 1, 8);
+    expect(conf).toBeCloseTo(Math.sqrt(1 / 8), 6);
+    const by = Object.fromEntries(oneOff.breakdown.map((f) => [f.factor, f]));
+    expect(by.position.value).toBeCloseTo(conf, 3);
+    expect(by.position.explanation).toContain('seen only once, so this counts for 35 %');
+    expect(by.relevance.value).toBeCloseTo(1 * conf, 3);
+    expect(by.partnerFit.value).toBeCloseTo(0.8 * conf, 3);
+    expect(by.gapCoverage.explanation).toContain('seen only once');
+    expect(oneOff.reasons.at(-1)).toBe('It was seen only once, so its rank and fit count for little.');
+    // Reach and persistence measure the evidence itself and are not discounted again.
+    expect(by.reach.explanation).not.toContain('counts for');
+  });
+
+  it('does not discount a source seen on every date', () => {
+    const full = scoreSource(input({}, { timeline: [3, 2, 3, 1, 3, 3, 3, 2] }), weightsFor(false));
+    const pos = full.breakdown.find((f) => f.factor === 'position')!;
+    expect(pos.value).toBe(0.85);
+    expect(pos.explanation).toBe('Average rank 2.4 when it appeared, best rank 1.');
+    expect(full.reasons.join(' ')).not.toContain('count for little');
+  });
+
+  it('a steady 4-query source outranks a one-off rank-1 source', () => {
+    const w = weightsFor(false);
+    const totals = { searches: 128, queries: 16, dates: 8, gapSearches: 35 };
+    const shared = { relevance: 0.85, mentionsCustomer: true, mentionsCompetitors: ['Umami'], partnerFit: 0.5 };
+    const steady = scoreSource(
+      input({ totals, gapCoverage: 12 / 18, gapAppearances: 12 }, {
+        ...shared, appearances: 18, reach: 4 / 16, queriesHit: 4, avgRank: 3.8, bestRank: 1, position: 0.72,
+        persistence: 7 / 8, trend: 'steady', timeline: [0, 3, 3, 2, 3, 2, 3, 2],
+      }),
+      w,
+    );
+    const oneOff = scoreSource(
+      input({ totals, gapCoverage: 1, gapAppearances: 1 }, {
+        ...shared, appearances: 1, reach: 1 / 16, queriesHit: 1, avgRank: 1, bestRank: 1, position: 1,
+        persistence: 1 / 8, trend: 'one-off', timeline: [0, 0, 0, 0, 0, 0, 0, 1], firstSeen: '2026-12-01', lastSeen: '2026-12-01',
+      }),
+      w,
+    );
+    expect(steady.score).toBeGreaterThan(oneOff.score + 15);
+    expect(oneOff.offer).toBeUndefined();
+  });
+
   it('uninspected sources get an assumed partner fit', () => {
-    const out = scoreSource(input({ inspected: false }), weightsFor(false));
+    const out = scoreSource(input({ inspected: false }, { timeline: [3, 2, 3, 1, 3, 3, 3, 2] }), weightsFor(false));
     const pf = out.breakdown.find((f) => f.factor === 'partnerFit')!;
     expect(pf.value).toBe(0.3);
     expect(pf.explanation).toBe('Not inspected: partner fit assumed 0.3.');
@@ -204,13 +265,13 @@ describe('offers', () => {
     expect(out.score).toBeGreaterThanOrEqual(70);
     expect(out.offer?.tier).toBe('gold');
     expect(out.offer?.commissionPct).toBe(30);
-    expect(out.offer?.reasoning).toMatch(/disclos/);
+    expect(out.offer?.reasoning).toContain('The offer requires the partner to disclose the commission to its readers.');
     expect(out.offer?.reasoning).not.toMatch(/hide|hidden|conceal|secret/i);
   });
 
   it('tiers follow the score', () => {
     const w = weightsFor(false);
-    const tiers = [0.95, 0.65, 0.45, 0.2].map((v) => {
+    const tiers = [0.9, 0.4, 0.3, 0.1].map((v) => {
       const out = scoreSource(
         input({ gapCoverage: v, gapAppearances: 10 }, {
           reach: v, position: v, persistence: v, timeline: [1, 1, 1, 1, 1, 1, 1, 1], relevance: v,
@@ -221,6 +282,24 @@ describe('offers', () => {
       return { score: out.score, tier: out.offer?.tier };
     });
     expect(tiers.map((t) => t.tier)).toEqual(['gold', 'silver', 'bronze', undefined]);
+  });
+
+  it('gold needs steady presence; a gold-level score seen on half the dates is silver', () => {
+    const w = weightsFor(false);
+    const half = scoreSource({ ...strongInput, metrics: { ...strongInput.metrics, timeline: [3, 3, 3, 3, 0, 0, 0, 0] } }, w);
+    expect(half.score).toBeGreaterThanOrEqual(TIERS[0].minScore);
+    expect(half.offer?.tier).toBe('silver');
+    expect(half.offer?.reasoning).toContain('Its score alone would mean gold, but it was seen on only 4 of 8 dates.');
+  });
+
+  it('a source seen on a single date gets bronze at most, even with a high score', () => {
+    const w = weightsFor(false);
+    const oneDate = scoreSource(
+      { ...strongInput, metrics: { ...strongInput.metrics, appearances: 24, timeline: [0, 0, 0, 0, 0, 0, 0, 24] } },
+      w,
+    );
+    expect(oneDate.score).toBeGreaterThanOrEqual(TIERS[1].minScore);
+    expect(oneDate.offer?.tier).toBe('bronze');
   });
 
   it('vendor, docs and directory get an offer only when strong', () => {
