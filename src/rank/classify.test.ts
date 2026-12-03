@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProductProfile } from '../../shared/types.ts';
 import type { AskOptions } from '../../shared/llm.ts';
 import type { Aggregate } from './internal.ts';
-import { classifyByRules, COPY_REASON, makeClassifier, ownsDomain, parseClassification, salvageJson } from './classify.ts';
+import { classifyByRules, COMPANY_BLOG_REASON, COPY_REASON, makeClassifier, ownsDomain, parseClassification, salvageJson } from './classify.ts';
 
 const profile: ProductProfile = {
   name: 'Plausible',
@@ -101,6 +101,25 @@ describe('parseClassification', () => {
     expect(g.get('x.com')?.decidedBy).toBe('fallback');
     const arr = parseClassification([{ domain: 'x.com', class: 'independent', classReason: 'A blog.' }], ['x.com'], []);
     expect(arr.get('x.com')?.class).toBe('independent');
+  });
+  it('applies the vendor rules from the yes/no facts, whatever class the model picked', () => {
+    const answer = [
+      // Rule 1: sells in the category.
+      { domain: 'rival.io', class: 'independent', classReason: 'Scheduling tool.', kind: 'blog', sellsOwnProduct: true, sellsInCategory: true, discussesCategory: true },
+      // Rule 2: sells something else, reviews the category.
+      { domain: 'prospeo.io', class: 'out-of-reach', classReason: 'Compares SavvyCal and Calendly.', kind: 'blog', sellsOwnProduct: true, sellsInCategory: false, discussesCategory: true },
+      // Rule 3: sells something else, off topic.
+      { domain: 'quo.com', class: 'independent', classReason: 'Phone system post on no-shows.', kind: 'vendor', sellsOwnProduct: true, sellsInCategory: false, discussesCategory: false },
+      // Rule 4: a directory.
+      { domain: 'softwarefinder.com', class: 'out-of-reach', classReason: 'Software directory.', kind: 'directory', sellsOwnProduct: true, sellsInCategory: false, discussesCategory: true },
+    ];
+    const p = parseClassification(answer, answer.map((a) => a.domain), []);
+    expect(p.get('rival.io')).toMatchObject({ class: 'out-of-reach', kind: 'vendor' });
+    expect(p.get('prospeo.io')).toMatchObject({ class: 'independent', kind: 'vendor' });
+    expect(p.get('prospeo.io')?.classReason.startsWith(COMPANY_BLOG_REASON)).toBe(true);
+    expect(p.get('quo.com')).toMatchObject({ class: 'out-of-reach', kind: 'vendor' });
+    expect(p.get('quo.com')?.classReason).toMatch(/^Off-topic company page/);
+    expect(p.get('softwarefinder.com')).toMatchObject({ class: 'independent', kind: 'directory' });
   });
   it('never lets the model mark a source owned: a mirror or proxy is an out-of-reach copy', () => {
     const answer = [

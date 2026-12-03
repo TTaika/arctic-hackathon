@@ -204,8 +204,14 @@ export function scoreSource(
         : `It was seen only ${m.appearances} times on ${datesSeen} of ${dateTotal} dates, so its rank and fit count for little.`;
     reasons.splice(Math.min(reasons.length, 3), reasons.length, thin);
   }
-  const offer = buildOffer(input.kind, score, breakdown, sales?.evidence, { datesSeen, dateTotal });
-  const why = offer ? undefined : noOfferReason(input.kind, score);
+  // An affiliate has to recommend products: a source whose pages were read and do not, gets no offer.
+  const noRecommend = input.inspected && m.partnerSignals?.recommendsProducts === false;
+  const offer = noRecommend ? undefined : buildOffer(input.kind, score, breakdown, sales?.evidence, { datesSeen, dateTotal });
+  const why = offer
+    ? undefined
+    : noRecommend && score >= OFFER_FLOOR
+      ? NO_RECOMMEND_REASON
+      : noOfferReason(input.kind, score);
   if (why) {
     // At most four sentences: drop the weakest factor sentence, never the thin-evidence one.
     if (reasons.length >= 4) reasons.splice(conf < THIN_EVIDENCE ? reasons.length - 2 : reasons.length - 1, 1);
@@ -213,6 +219,8 @@ export function scoreSource(
   }
   return offer ? { score, breakdown, reasons, offer } : { score, breakdown, reasons };
 }
+
+export const NO_RECOMMEND_REASON = 'No offer: its pages were read and it does not recommend products, and an affiliate has to.';
 
 const KIND_WORDS: Partial<Record<SourceKind, string>> = {
   directory: 'a directory',
@@ -443,7 +451,9 @@ function buildOffer(
   if (UNLIKELY_PARTNER_KINDS.includes(kind) && score < STRONG_SCORE) return undefined;
   // Gold needs steady presence; a source seen on one date gets bronze at most.
   const steady = seen.dateTotal > 0 && seen.datesSeen >= GOLD_MIN_DATE_SHARE * seen.dateTotal;
-  const maxTier: OfferTier = seen.datesSeen <= 1 ? 'bronze' : steady ? 'gold' : 'silver';
+  // Only independents are scored, so a vendor here is a company blog in another line of business: silver at most.
+  const companyBlog = kind === 'vendor';
+  const maxTier: OfferTier = seen.datesSeen <= 1 ? 'bronze' : steady && !companyBlog ? 'gold' : 'silver';
   const allowed = TIERS.slice(TIERS.findIndex((t) => t.tier === maxTier));
   const tier = allowed.find((t) => score >= t.minScore);
   if (!tier) return undefined;
@@ -469,9 +479,11 @@ function buildOffer(
   const disclosure = ' The offer requires the partner to disclose the commission to its readers.';
   const byScore = TIERS.find((t) => score >= t.minScore)!;
   const capped =
-    byScore.tier !== tier.tier
-      ? ` Its score alone would mean ${byScore.tier}, but it was seen on only ${seen.datesSeen} of ${seen.dateTotal} dates.`
-      : '';
+    byScore.tier === tier.tier
+      ? ''
+      : companyBlog && seen.datesSeen > 1
+        ? ` Its score alone would mean ${byScore.tier}, but it is a company blog, not a publisher, so silver at most.`
+        : ` Its score alone would mean ${byScore.tier}, but it was seen on only ${seen.datesSeen} of ${seen.dateTotal} dates.`;
   return { tier: tier.tier, commissionPct: tier.commissionPct, reasoning: `${lead}${why}${capped}${salesNote}${disclosure}` };
 }
 

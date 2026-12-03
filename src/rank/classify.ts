@@ -167,10 +167,11 @@ export function parseClassification(
     // Owned means the customer can change it, which only profile.ownedDomains decides (classifyByRules).
     // A model answer of "owned" is a mirror or copy of the customer's content: out of reach.
     const copy = cls === 'owned';
+    const vendor = copy ? undefined : vendorRule(item, kind, reason);
     out.set(domain, {
-      class: copy ? 'out-of-reach' : (cls as SourceClass),
-      classReason: copy ? `${COPY_REASON} ${reason}` : reason,
-      kind,
+      class: copy ? 'out-of-reach' : (vendor?.class ?? (cls as SourceClass)),
+      classReason: copy ? `${COPY_REASON} ${reason}` : (vendor?.reason ?? reason),
+      kind: vendor?.kind ?? kind,
       relevance: rel,
       mentionsCustomer: item.mentionsCustomer === true,
       mentionsCompetitors: mentions,
@@ -178,6 +179,35 @@ export function parseClassification(
     });
   }
   return out;
+}
+
+/** Start of classReason for a company in another line of business that reviews this category (rule 2). */
+export const COMPANY_BLOG_REASON = 'A company blog, not a publisher: it sells something else but reviews or compares products in this category.';
+/** Start of classReason for a company page that has nothing to do with the category (rule 3). */
+export const OFF_TOPIC_REASON = 'Off-topic company page: it sells something else and does not discuss products in this category, so it could never sell the product.';
+
+const LISTING_KINDS: readonly SourceKind[] = ['directory', 'review-site', 'comparison-site'];
+
+/**
+ * Pure. The vendor rules, in order, from the model's yes/no answers, so the same facts always give
+ * the same class:
+ * 1. sells a product in the customer's category: out-of-reach, kind vendor;
+ * 2. sells something else and reviews, compares or recommends products of the category: independent, kind vendor;
+ * 3. sells something else and does not discuss the category: out-of-reach, kind vendor;
+ * 4. a directory or review site that sells nothing in the category: independent.
+ * Undefined when the answer has no such facts (the model's own class stands).
+ */
+export function vendorRule(
+  item: Record<string, unknown>,
+  kind: SourceKind,
+  reason: string,
+): { class: SourceClass; kind: SourceKind; reason: string } | undefined {
+  if (item.sellsInCategory === true) return { class: 'out-of-reach', kind: 'vendor', reason };
+  if (LISTING_KINDS.includes(kind) && item.sellsInCategory === false) return { class: 'independent', kind, reason };
+  if (item.sellsOwnProduct !== true) return undefined;
+  return item.discussesCategory === true
+    ? { class: 'independent', kind: 'vendor', reason: `${COMPANY_BLOG_REASON} ${reason}` }
+    : { class: 'out-of-reach', kind: 'vendor', reason: `${OFF_TOPIC_REASON} ${reason}` };
 }
 
 /**
@@ -222,6 +252,10 @@ For each source decide:
 - relevance: 0..1, how much it writes about the product's category.
 - mentionsCustomer: true only if the samples mention the product by name.
 - mentionsCompetitors: names from the given competitor list that the samples mention, else [].
+- sellsOwnProduct: true if the site's owner is a company selling its own product or service of any kind (not a publisher, reviewer or directory).
+- sellsInCategory: true if that product competes in the product's category. False for a directory or review site.
+- discussesCategory: true if the samples review, compare or recommend products of the product's category.
+These three facts decide the class by fixed rules, so answer them carefully.
 Judge only from the samples given. Do not guess beyond them.
 Answer with JSON only. No prose, no code fences.`;
 
@@ -237,7 +271,7 @@ Competitors: ${profile.competitors.map((c) => `${c.name} (${c.domain})`).join(',
 Sources:
 ${JSON.stringify(sources, null, 1)}
 
-Answer with {"results":[{"domain":"<exactly as given>","class":"...","classReason":"...","kind":"...","relevance":0.0,"mentionsCustomer":false,"mentionsCompetitors":[]}]}, one entry per source.${
+Answer with {"results":[{"domain":"<exactly as given>","class":"...","classReason":"...","kind":"...","relevance":0.0,"mentionsCustomer":false,"mentionsCompetitors":[],"sellsOwnProduct":false,"sellsInCategory":false,"discussesCategory":false}]}, one entry per source.${
     // A retry must change the prompt: askText caches answers, so the same prompt returns the same broken answer.
     attempt > 0 ? `\nRetry ${attempt}: the previous answer was unusable. Keep every classReason under 12 words and close the JSON.` : ''
   }`;
