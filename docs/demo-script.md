@@ -25,8 +25,8 @@ about its market, and turn the best independent sources into disclosed affiliate
 
 ## 4. Who showed up over time (30 s) - section 5
 
-- The heatmap is the reason one search is a weak basis. Around April to May 2026 most of the
-  sources agents had read for over a year disappeared and new ones took their place.
+- The heatmap is the reason one search is a weak basis. Between April and May 2026, 5 of the 15
+  most-seen independent sources stopped appearing and 4 new ones took their place.
 - A source that ranked first in March may be gone in June. So we rank on many searches and dates.
 
 ## 5. The ranked affiliates (60 s) - section 6
@@ -35,7 +35,8 @@ about its market, and turn the best independent sources into disclosed affiliate
   weight on recent months, relevance, partner fit, gap coverage, and influence on purchases.
 - Open smbguide.com: seen on every date, a named owner, already discloses affiliate links.
   The evidence lists every search and date. The offer follows from the score, with the reasoning.
-- Competitors and off-topic company pages are out of reach. Sources agents stopped reading get no offer.
+- Competitors and off-topic company pages are out of reach. Sources agents stopped reading get no offer:
+  open project-management.com, last seen in April 2026. Of 205 independent sources, 10 get an offer.
 
 ## 6. Invitations and sales (40 s) - sections 7 and 8
 
