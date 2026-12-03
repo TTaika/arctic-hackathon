@@ -16,8 +16,16 @@ no real money moves, and every invite and sale the app shows is labelled as test
    CREEM_API_KEY=creem_test_...
    INVITE_INBOX=you@yourmail.com   # an inbox you can read; it must support plus-addressing
    ```
-   The app never mails a source's real contact. It sends each invitation to
-   `you+<source-domain>@yourmail.com`, so you receive every invite yourself.
+   The app never mails a source's real contact. It sends each invitation to a plus-address of
+   that inbox, for example `you+example-org@yourmail.com` for `example.org` (dots become dashes),
+   so you receive every invite yourself. The bare inbox is never used. The mapping from alias back
+   to source domain is stored in `data/creem/invites.json`. Keep that file, or synced sales lose
+   their domain.
+
+   The app checks the key with `status()` (also `GET /api/creem/status`). On first use it creates
+   the demo product in your test store: external id `affiliate-radar-demo`, USD 29, one-time
+   payment. Without a key, the status shows "not configured", invites come back `failed`, and
+   listing invites, syncing sales and test checkouts return an error.
 2. **Affiliate program.** Still in test mode, open the **Affiliate Hub** and create the program.
    Set **one** commission rate (for example 20 %). That rate is what CREEM really pays. The
    gold/silver/bronze tier and percentage the app suggests per source are advice for you, not the
