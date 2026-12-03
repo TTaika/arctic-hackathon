@@ -64,7 +64,6 @@ export function render(root, ctx) {
   if (methods.some(([m]) => m === 'published-before')) {
     root.append(h('p', { class: 'note' }, 'Some dates use the published-before stand-in, not Time Machine. Treat older columns as an approximation.'));
   }
-  for (const n of sim.notes || []) root.append(h('p', { class: 'note timeline-note' }, n));
 
   if (!dates.length || !indep.length) {
     root.append(empty('Nothing to show over time', !dates.length ? 'The simulation has no dates.' : 'No independent sources appeared in the simulated searches.'));
