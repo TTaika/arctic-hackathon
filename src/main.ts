@@ -202,6 +202,15 @@ app.post('/api/analyses/:id/sync-sales', async (c) => {
   return c.json({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
 });
 
+// Ranks the stored simulation again with the current ranking code. No new searches.
+app.post('/api/analyses/:id/rerank', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.simulation) return c.json({ error: 'analysis not found or not simulated yet' }, 404);
+  a.ranking = await rank.rankSources(a.simulation, { sales: a.sales });
+  save(a);
+  return c.json({ ok: true, sources: a.ranking.sources.length });
+});
+
 // Starts the next round: the same product, steered by the focus learned from sales.
 app.post('/api/analyses/:id/rerun', (c) => {
   const parent = analyses.get(c.req.param('id'));
