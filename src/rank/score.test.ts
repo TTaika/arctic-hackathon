@@ -4,6 +4,7 @@ import type { ScoreInput } from './internal.ts';
 import {
   DEFAULT_WEIGHTS,
   evidenceConfidence,
+  NO_RECOMMEND_REASON,
   OFFER_FLOOR,
   salesByDomain,
   salesValue,
@@ -321,12 +322,31 @@ describe('offers', () => {
     expect(midOut.score).toBeGreaterThanOrEqual(35);
     expect(midOut.offer).toBeUndefined();
     expect(scoreSource({ ...mid, kind: 'blog' }, w).offer).toBeDefined();
-    expect(scoreSource({ ...strongInput, kind: 'vendor' }, w).offer?.tier).toBe('gold');
+    expect(scoreSource({ ...strongInput, kind: 'directory' }, w).offer?.tier).toBe('gold');
     // Saying why there is no offer, with the score and the bar.
     expect(midOut.reasons).toContain(
       `No offer: a directory rarely runs affiliate deals, so a score of ${midOut.score} is not enough; it would need ${STRONG_SCORE}.`,
     );
     expect(midOut.reasons.length).toBeLessThanOrEqual(4);
+  });
+
+  it('an independent vendor is a company blog: silver at most, and the offer says why', () => {
+    const out = scoreSource({ ...strongInput, kind: 'vendor' }, weightsFor(false));
+    expect(out.score).toBeGreaterThanOrEqual(TIERS[0].minScore);
+    expect(out.offer?.tier).toBe('silver');
+    expect(out.offer?.reasoning).toContain('Its score alone would mean gold, but it is a company blog, not a publisher, so silver at most.');
+  });
+
+  it('no offer for a source whose pages were read and that does not recommend products', () => {
+    const w = weightsFor(false);
+    const signals = { ...strongInput.metrics.partnerSignals!, recommendsProducts: false };
+    const out = scoreSource({ ...strongInput, metrics: { ...strongInput.metrics, partnerSignals: signals } }, w);
+    expect(out.score).toBeGreaterThanOrEqual(OFFER_FLOOR);
+    expect(out.offer).toBeUndefined();
+    expect(out.reasons).toContain(NO_RECOMMEND_REASON);
+    expect(out.reasons.length).toBeLessThanOrEqual(4);
+    // Not read: no judgement, the offer stands.
+    expect(scoreSource({ ...strongInput, inspected: false, metrics: { ...strongInput.metrics, partnerSignals: signals } }, w).offer).toBeDefined();
   });
 
   it('says nothing about a missing offer when the score is below the floor for every kind', () => {
