@@ -1,14 +1,10 @@
-// Sector: simulation. Owner: see ownership.json. Replace these stubs; keep the SimApi signatures.
+// Sector: simulation (src/sim). SimApi, contract v1.
+// Each function lives in its own file so workers can build them side by side.
 import type { SimApi } from '../../shared/types.ts';
+import { buildProfile as buildProfileImpl } from './profile.ts';
+import { generateQueries as generateQueriesImpl } from './queries.ts';
+import { runSimulation as runSimulationImpl } from './simulate.ts';
 
-export const buildProfile: SimApi['buildProfile'] = async () => {
-  throw new Error('sim.buildProfile is not implemented yet');
-};
-
-export const generateQueries: SimApi['generateQueries'] = async () => {
-  throw new Error('sim.generateQueries is not implemented yet');
-};
-
-export const runSimulation: SimApi['runSimulation'] = async () => {
-  throw new Error('sim.runSimulation is not implemented yet');
-};
+export const buildProfile: SimApi['buildProfile'] = buildProfileImpl;
+export const generateQueries: SimApi['generateQueries'] = generateQueriesImpl;
+export const runSimulation: SimApi['runSimulation'] = runSimulationImpl;
