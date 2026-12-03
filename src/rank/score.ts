@@ -200,7 +200,28 @@ export function scoreSource(
     reasons.splice(Math.min(reasons.length, 3), reasons.length, thin);
   }
   const offer = buildOffer(input.kind, score, breakdown, sales?.evidence, { datesSeen, dateTotal });
+  const why = offer ? undefined : noOfferReason(input.kind, score);
+  if (why) {
+    // At most four sentences: drop the weakest factor sentence, never the thin-evidence one.
+    if (reasons.length >= 4) reasons.splice(conf < THIN_EVIDENCE ? reasons.length - 2 : reasons.length - 1, 1);
+    reasons.push(why);
+  }
   return offer ? { score, breakdown, reasons, offer } : { score, breakdown, reasons };
+}
+
+const KIND_WORDS: Partial<Record<SourceKind, string>> = {
+  directory: 'a directory',
+  docs: 'a documentation site',
+  vendor: 'a vendor site',
+};
+
+/**
+ * Why a score that would earn an offer for a blog gets none: kinds that rarely become affiliates
+ * need STRONG_SCORE. Below OFFER_FLOOR every kind goes without, so nothing needs saying.
+ */
+function noOfferReason(kind: SourceKind, score: number): string | undefined {
+  if (score < OFFER_FLOOR || score >= STRONG_SCORE || !UNLIKELY_PARTNER_KINDS.includes(kind)) return undefined;
+  return `No offer: ${KIND_WORDS[kind] ?? `a ${kind} source`} rarely runs affiliate deals, so a score of ${score} is not enough; it would need ${STRONG_SCORE}.`;
 }
 
 // ---------- factors ----------
