@@ -70,6 +70,13 @@ export interface PartnerResult {
   /** False when the source was not among the inspected candidates. */
   inspected: boolean;
   signals?: PartnerSignals;
+  /**
+   * True when the pages show the site sells its own product in the customer's category
+   * (an unlisted competitor). index.ts then moves it to out-of-reach with `vendorReason`.
+   */
+  sellsCompetingProduct?: boolean;
+  /** One sentence, e.g. "Swetrix sells its own privacy-first analytics service." */
+  vendorReason?: string;
 }
 
 /** score.ts input for one independent source. */
