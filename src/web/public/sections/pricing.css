@@ -5,8 +5,8 @@
   gap: 12px;
 }
 .pricing-tier {
-  border: 1px solid var(--border, #ddd);
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   padding: 12px 14px;
 }
 .pricing-price {
@@ -16,7 +16,7 @@
 }
 .pricing-subscribe { margin-top: 6px; cursor: pointer; }
 .pricing-checkout { margin-top: 6px; }
-.pricing-error { color: #b00020; margin: 0; }
+.pricing-error { color: var(--bad); margin: 0; }
 @media (max-width: 700px) {
   .pricing-tiers { grid-template-columns: 1fr; }
 }

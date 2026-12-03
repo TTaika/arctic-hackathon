@@ -2,5 +2,5 @@
 .watch-meta { margin: 0 0 12px; }
 .watch-id { font-size: 0.85em; }
 .watch-list { list-style: none; margin: 0; padding: 0; }
-.watch-page { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.watch-page { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .watch-page a { font-weight: 600; }

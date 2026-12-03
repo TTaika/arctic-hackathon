@@ -1,8 +1,8 @@
 /* Styles for sections/trend.js. Prefix classes with .trend- */
 .trend-table td { padding: 6px 10px; }
 .trend-cell { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; min-width: 140px; }
-.trend-track { display: inline-block; width: 100px; height: 8px; border-radius: 999px; background: #eef0f3; overflow: hidden; }
-.trend-bar { display: block; height: 100%; border-radius: 999px; }
+.trend-track { display: inline-block; width: 100px; height: 8px; border-radius: var(--radius-pill); background: var(--track); overflow: hidden; }
+.trend-bar { display: block; height: 100%; border-radius: var(--radius-pill); }
 .trend-cell > :last-child { min-width: 3.2em; text-align: right; }
 .trend-bar-0 { background: var(--owned); opacity: 0.45; }
 .trend-bar-1 { background: var(--accent); opacity: 0.7; }

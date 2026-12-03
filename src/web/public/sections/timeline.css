@@ -6,8 +6,8 @@
 .timeline-table th.timeline-date { text-align: center; padding: 8px 2px; font-size: 11px; }
 .timeline-table th:first-child, .timeline-name { width: 220px; }
 .timeline-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; }
-.timeline-cell { text-align: center; padding: 4px 2px; height: 30px; font-size: 12px; font-variant-numeric: tabular-nums; border: 2px solid var(--panel); border-radius: 6px; }
-.timeline-cell.is-zero { background: #f1f3f6; }
+.timeline-cell { text-align: center; padding: 4px 2px; height: 30px; font-size: 12px; font-variant-numeric: tabular-nums; border: 2px solid var(--panel); border-radius: var(--radius-sm); }
+.timeline-cell.is-zero { background: var(--track-strong); }
 .timeline-trend { width: 90px; padding: 4px 10px; }
 .timeline-table td { padding-top: 0; padding-bottom: 0; border-bottom: 0; vertical-align: middle; }
 .timeline-note { margin-top: 8px; }
@@ -17,10 +17,10 @@
 .timeline-table.is-compact th:last-child, .timeline-table.is-compact td.timeline-trend { width: 80px; min-width: 0; padding: 4px 4px; }
 .timeline-table.is-compact th.timeline-date { width: auto; min-width: 0; font-size: 11px; padding: 6px 0; }
 .timeline-table.is-compact .timeline-cell { width: auto; min-width: 0; font-size: 11px; padding: 4px 0; border-width: 1px; }
-.timeline-year { display: block; min-height: 12px; font-weight: 400; color: var(--muted, #6b7280); }
-.timeline-notes { margin-top: 16px; padding: 10px 14px; background: #f7f8fa; border-radius: 8px; }
+.timeline-year { display: block; min-height: 12px; font-weight: 400; color: var(--muted); }
+.timeline-notes { margin-top: 16px; padding: 10px 14px; background: var(--surface-subtle); border-radius: var(--radius-md); }
 .timeline-notes h4 { margin: 0 0 6px; font-size: 13px; }
-.timeline-notes ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted, #6b7280); }
+.timeline-notes ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
 .timeline-toggle { margin-top: 12px; }
 .timeline-queries { margin-top: 20px; }
 .timeline-queries summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }

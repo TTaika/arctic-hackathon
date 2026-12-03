@@ -1,7 +1,7 @@
 /* Styles for sections/glance.js. Prefix classes with .glance- */
 .glance { display: flex; flex-direction: column; gap: 16px; }
 .glance-card h3 { margin-bottom: 6px; }
-.glance-stack { display: flex; height: 24px; border-radius: 6px; overflow: hidden; margin: 12px 0; background: #eef0f3; }
+.glance-stack { display: flex; height: 24px; border-radius: var(--radius-sm); overflow: hidden; margin: 12px 0; background: var(--track); }
 .glance-stack span { display: block; height: 100%; }
 .glance-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .glance-figure-value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 8px; }
@@ -17,7 +17,7 @@
 .glance-best-row > .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .glance-best-reason { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--muted); }
 .glance-bar-all { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 35%, transparent) !important; }
-.glance-bar-all i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.glance-bar-all i { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
 
 /* Find and buy cards: one type scale, equal height (grid stretch), content spread over the card. */
 .glance-big { display: flex; flex-direction: column; gap: clamp(10px, 1.2vw, 18px); }
@@ -33,8 +33,8 @@
 .glance-best-actions { gap: 12px; margin-top: 4px; }
 
 /* "Draft message & send" popup. */
-.glance-modal { position: fixed; inset: 0; z-index: 50; background: rgba(22, 25, 31, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
-.glance-modal-box { background: var(--panel); border-radius: var(--radius); padding: 20px 24px; width: min(760px, 100%); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
+.glance-modal { position: fixed; inset: 0; z-index: 50; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.glance-modal-box { background: var(--panel); border-radius: var(--radius); padding: 20px 24px; width: min(760px, 100%); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-lg); }
 .glance-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .glance-modal-text { width: 100%; font: 14px/1.5 var(--font); resize: vertical; }
 .glance-modal-result:empty { display: none; }
