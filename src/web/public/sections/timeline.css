@@ -11,6 +11,15 @@
 .timeline-trend { width: 90px; padding: 4px 10px; }
 .timeline-table td { padding-top: 0; padding-bottom: 0; border-bottom: 0; vertical-align: middle; }
 .timeline-note { margin-top: 8px; }
+.timeline-table.is-compact { min-width: 0; width: 100%; }
+.timeline-table.is-compact th:first-child, .timeline-table.is-compact .timeline-name { width: 190px; }
+.timeline-table.is-compact th.timeline-date { font-size: 10px; padding: 6px 0; }
+.timeline-table.is-compact .timeline-cell { font-size: 10px; padding: 4px 0; border-width: 1px; }
+.timeline-table.is-compact .timeline-trend { width: 96px; padding: 4px 6px; }
+.timeline-year { display: block; min-height: 12px; font-weight: 400; color: var(--muted, #6b7280); }
+.timeline-notes { margin-top: 16px; padding: 10px 14px; background: #f7f8fa; border-radius: 8px; }
+.timeline-notes h4 { margin: 0 0 6px; font-size: 13px; }
+.timeline-notes ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted, #6b7280); }
 .timeline-toggle { margin-top: 12px; }
 .timeline-queries { margin-top: 20px; }
 .timeline-queries summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
