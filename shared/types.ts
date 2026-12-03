@@ -361,6 +361,12 @@ export interface RankApi {
 
 // ---------- CREEM (src/creem) ----------
 
+/**
+ * v7. Where a record comes from. 'creem': reported by the CREEM API. 'demo': made up by this app,
+ * because CREEM's affiliate program exists in live mode only. Absent means 'creem'.
+ */
+export type DataSource = 'creem' | 'demo';
+
 export interface InviteRequest {
   /** Source domain the invitation is for. */
   domain: string;
@@ -381,6 +387,8 @@ export interface InviteResult {
   mode: 'test' | 'live';
   error?: string;
   createdAt?: string;
+  /** v7. 'demo' = no invitation was sent; this record is test data made by the app. */
+  source?: DataSource;
 }
 
 export interface Commission {
@@ -409,6 +417,8 @@ export interface AffiliateSales {
   currency: string;
   commissions: Commission[];
   testData: boolean;
+  /** v7. 'demo' = no sale happened; clicks, conversions and earnings are test data made by the app. */
+  source?: DataSource;
 }
 
 export interface CreemStatus {
@@ -476,6 +486,8 @@ export interface Analysis {
   focus?: Focus;
   /** Set once the category is watched by a Keenable monitor. */
   watch?: Watch;
+  /** v7. How this analysis got its invitations and sales. 'demo' = test data made by the app. */
+  affiliateMode?: DataSource;
 }
 
 export interface AnalysisSummary {

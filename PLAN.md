@@ -37,7 +37,8 @@ One web app. A marketer enters a product and gets, from real Keenable searches:
 | Who gets invitations | Aliases of our own inbox | No hackathon mail to real bloggers (team decision) |
 | Parallel VMs (Boat) | Not used | Keenable limits requests per organization, so more machines add nothing; one process at 8 req/s finishes in under a minute |
 | Stack | Node 22, TypeScript, Hono, static UI without a build step, JSON files | Least to go wrong in three hours |
-| Demo product | Open. Development uses Plausible Analytics. Leader proposes one with data; team confirms | |
+| Demo product | SavvyCal (team decision 15:22) | Own pages appear in about a quarter of agent searches; many independent review sites |
+| Affiliate loop in the demo | Test data made by the app, clearly labelled; no CREEM affiliate call (team decision 15:25) | CREEM's affiliate program exists in live mode only |
 
 ## Pricing proposal for our own customers
 
@@ -60,10 +61,9 @@ One web app. A marketer enters a product and gets, from real Keenable searches:
 
 | Time | Milestone |
 |---|---|
-| 14:55 | Done: all four sectors merged, whole loop runs on real data, UI complete, Keenable monitor wired (contract v2) |
-| 15:15 | Ranking-quality fixes merged (vendors out, one-offs discounted, gold tier, mirrors not owned) |
-| 15:45 | Contract v3 merged: outreach drafts and our own CREEM subscription checkout. Demo product chosen and run over 24 months |
-| 16:15 | CREEM loop done for real in test mode: invitation accepted, test sale paid, sales synced, round 2 run |
+| 15:25 | Done: whole loop on real data, ranking rules closed, simulated purchases, Keenable monitor, outreach drafts, own CREEM subscription checkout. SavvyCal run over 24 months |
+| 15:25 | Change of plan (human): CREEM's affiliate program is live-mode only. No live invite and sale loop in the demo. Invitations and sales are shown as clearly labelled test data (contract v7) |
+| 16:15 | Core demo polished on SavvyCal: UI labels for test data, demo script, round 2 run |
 | 16:45 | `[freeze]`: only bug fixes on the demo path |
 | 17:15 | Demo rehearsed twice. Deadline 17:30 |
 

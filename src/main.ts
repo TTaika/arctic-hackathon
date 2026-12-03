@@ -7,6 +7,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { ROOT, readJson, writeJson } from '../shared/cache.ts';
+import { demoInvites, demoSales } from '../shared/demo-affiliates.ts';
 import { env } from '../shared/env.ts';
 import { timeMachineStatus } from '../shared/keenable.ts';
 import { llmConfigured } from '../shared/llm.ts';
@@ -15,6 +16,14 @@ import * as creem from './creem/index.ts';
 import * as rank from './rank/index.ts';
 import * as sim from './sim/index.ts';
 import { monitorResults, watchCategory } from './sim/monitors.ts';
+
+/**
+ * 'demo' (default): invitations and sales are test data made by the app, labelled as such.
+ * CREEM's affiliate program exists in live mode only. 'creem' calls the CREEM affiliate API.
+ */
+export function affiliateMode(): 'creem' | 'demo' {
+  return env('AFFILIATE_MODE') === 'creem' ? 'creem' : 'demo';
+}
 
 const analyses = new Map<string, Analysis>();
 const index = readJson<string[]>('analyses/index.json') ?? [];
@@ -62,6 +71,7 @@ function newAnalysis(input: ProductInput, options: AnalysisOptions = {}, parent?
     parentId: parent?.id,
     invites: parent?.invites ?? [],
     sales: parent?.sales,
+    affiliateMode: parent?.affiliateMode,
     focus,
   };
 }
@@ -141,6 +151,7 @@ app.get('/api/health', async (c) =>
     llm: llmConfigured(),
     creem: await creem.status().catch((e) => ({ configured: false, mode: 'test', error: (e as Error).message })),
     inviteInbox: Boolean(env('INVITE_INBOX')),
+    affiliateMode: affiliateMode(),
   }),
 );
 
@@ -170,7 +181,8 @@ app.post('/api/analyses/:id/invites', async (c) => {
   const a = analyses.get(c.req.param('id'));
   if (!a?.ranking) return c.json({ error: 'analysis not found or not ranked yet' }, 404);
   const { domains } = (await c.req.json()) as { domains: string[] };
-  const inbox = env('INVITE_INBOX');
+  const demo = affiliateMode() === 'demo';
+  const inbox = env('INVITE_INBOX') ?? (demo ? 'demo@example.invalid' : undefined);
   if (!inbox) return c.json({ error: 'INVITE_INBOX is not set. Invitations go only to an inbox of ours.' }, 400);
 
   const reqs: InviteRequest[] = [];
@@ -186,7 +198,9 @@ app.post('/api/analyses/:id/invites', async (c) => {
     });
   }
   if (!reqs.length) return c.json({ error: 'none of these domains has an offer' }, 400);
-  const results = await creem.sendInvites(reqs);
+  // Demo mode sends nothing: the records are test data and say so.
+  const results = demo ? demoInvites(reqs) : await creem.sendInvites(reqs);
+  a.affiliateMode = demo ? 'demo' : 'creem';
   const byDomain = new Map(a.invites.map((i) => [i.domain, i]));
   for (const r of results) byDomain.set(r.domain, r);
   a.invites = [...byDomain.values()];
@@ -198,10 +212,21 @@ app.post('/api/analyses/:id/invites', async (c) => {
 app.post('/api/analyses/:id/sync-sales', async (c) => {
   const a = analyses.get(c.req.param('id'));
   if (!a?.ranking || !a.simulation) return c.json({ error: 'analysis not found or not ranked yet' }, 404);
-  const [invites, sales] = await Promise.all([creem.listInvites(), creem.getSales()]);
-  const known = new Map(a.invites.map((i) => [i.domain, i]));
-  for (const i of invites) if (known.has(i.domain)) known.set(i.domain, { ...known.get(i.domain)!, ...i });
-  a.invites = [...known.values()];
+  let sales;
+  if (affiliateMode() === 'demo') {
+    // Test data made by the app from the ranking. No CREEM call, no sale happened.
+    const made = demoSales(a.invites, a.ranking);
+    a.invites = made.invites;
+    sales = made.sales;
+    a.affiliateMode = 'demo';
+  } else {
+    const [invites, real] = await Promise.all([creem.listInvites(), creem.getSales()]);
+    const known = new Map(a.invites.map((i) => [i.domain, i]));
+    for (const i of invites) if (known.has(i.domain)) known.set(i.domain, { ...known.get(i.domain)!, ...i });
+    a.invites = [...known.values()];
+    sales = real;
+    a.affiliateMode = 'creem';
+  }
   a.sales = sales;
   a.ranking = await rank.rankSources(a.simulation, { sales });
   a.focus = rank.computeFocus(a.simulation, a.ranking, sales, a.round + 1);
