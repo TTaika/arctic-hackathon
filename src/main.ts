@@ -94,6 +94,13 @@ async function runAnalysis(a: Analysis) {
       },
     });
 
+    step('searching', 'Buying agents read the results and decide what to buy');
+    a.simulation.decisions = await sim.simulateDecisions(a.simulation, {
+      onProgress: (p) => {
+        a.progress = p;
+      },
+    });
+
     step('ranking', 'Classifying and ranking the sources');
     a.ranking = await rank.rankSources(a.simulation, {
       sales: a.sales,
@@ -200,6 +207,16 @@ app.post('/api/analyses/:id/sync-sales', async (c) => {
   a.focus = rank.computeFocus(a.simulation, a.ranking, sales, a.round + 1);
   save(a);
   return c.json({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
+});
+
+// Adds simulated purchases to a stored simulation (agents read the latest results and decide), then ranks again.
+app.post('/api/analyses/:id/decide', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.simulation) return c.json({ error: 'analysis not found or not simulated yet' }, 404);
+  a.simulation.decisions = await sim.simulateDecisions(a.simulation);
+  a.ranking = await rank.rankSources(a.simulation, { sales: a.sales });
+  save(a);
+  return c.json({ ok: true, decisions: a.simulation.decisions.length });
 });
 
 // Ranks the stored simulation again with the current ranking code. No new searches.

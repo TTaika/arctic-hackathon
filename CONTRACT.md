@@ -1,6 +1,6 @@
 # Contract
 
-Version: v5
+Version: v6
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -45,6 +45,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 | `GET /api/analyses/:id` | | `Analysis`. Poll it once a second while `status` is not `done` or `error`. |
 | `POST /api/analyses/:id/invites` | `{ domains: string[] }` | `InviteResult[]`. Sends CREEM invitations to aliases of `INVITE_INBOX`. |
 | `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. Reads CREEM, re-ranks with sales, computes the focus. |
+| `POST /api/analyses/:id/decide` | | `{ ok, decisions }`. Adds simulated purchases to a stored simulation, then ranks again. A new analysis does this by itself. |
 | `POST /api/analyses/:id/rerank` | | `{ ok, sources }`. Ranks the stored simulation again with the current code. No new searches. |
 | `POST /api/analyses/:id/rerun` | | `201 { id }` of the next round, steered by the parent's `focus`. |
 | `POST /api/analyses/:id/watch` | | `Watch`. Creates or reuses one Keenable monitor for the category and returns the new pages it found. Call it again to refresh. Also stored as `analysis.watch`. |
@@ -63,6 +64,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v6: simulated purchases are live: every new analysis fills `simulation.decisions`, `metrics.citedIn`, `visibility.purchases` and the `influence` factor. New endpoint `POST /api/analyses/:id/decide` for stored analyses.
 - v5: `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout` are live. New endpoint `POST /api/analyses/:id/rerank`.
 - v4: simulated purchases. New type `AgentDecision`; `Simulation.decisions`, `SimApi.simulateDecisions`, `SourceMetrics.citedIn`, `Visibility.purchases`, score factor `influence`. All optional; additions only.
 - v3: `Outreach` type, `CreemApi.draftOutreach`, `CreemApi.createSubscriptionCheckout`, endpoints `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout`. Additions only.
