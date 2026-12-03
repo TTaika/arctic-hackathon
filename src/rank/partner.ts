@@ -16,8 +16,19 @@ export const FIT_WEIGHTS = {
   disclosure: 0.1,
 } as const;
 
+/** Starts the note when the pages show a vendor selling its own product (PartnerSignals has no field for it). */
+export const VENDOR_NOTE_PREFIX = 'Vendor of its own product:';
+/** A vendor of its own product is a competitor, not a partner: its fit never exceeds this. */
+export const VENDOR_MAX_FIT = 0.1;
+
+/** Pure. True when the inspection found a vendor selling its own product; index.ts may reclassify it out-of-reach. */
+export function isVendorOfOwnProduct(signals: PartnerSignals | undefined): boolean {
+  return Boolean(signals?.note.startsWith(VENDOR_NOTE_PREFIX));
+}
+
 /** Pure. 0..1, how realistic an affiliate partnership is, from the inspected signals. */
 export function partnerFitFrom(signals: PartnerSignals): number {
+  if (isVendorOfOwnProduct(signals)) return VENDOR_MAX_FIT;
   const fit =
     (signals.hasIdentifiableOwner ? FIT_WEIGHTS.owner : 0) +
     (signals.contactEmail || signals.contactUrl ? FIT_WEIGHTS.contact : 0) +
@@ -114,6 +125,7 @@ export function parsePartnerSignals(answer: unknown): PartnerSignals {
     disclosesAffiliation: a.disclosesAffiliation === true,
     note: str(a.note) ?? 'The language model gave no note.',
   };
+  if (a.sellsOwnProduct === true) signals.note = `${VENDOR_NOTE_PREFIX} ${signals.note}`;
   const owner = str(a.ownerName);
   const email = str(a.contactEmail);
   const url = str(a.contactUrl);
@@ -130,6 +142,8 @@ You get the text of up to three of its pages. Report only what the text shows:
 - recommendsProducts: it reviews, compares or recommends products.
 - usesAffiliateLinks: it uses affiliate or referral links.
 - disclosesAffiliation: it states that it earns commissions.
+- sellsOwnProduct: the site's owner makes and sells its own product that competes in this category (even if the site also publishes comparisons).
+  Consulting, setup, hosting or other services around other vendors' products do not count; a reviewer or blogger is false.
 - note: one sentence on what the pages show.
 Never invent a name, address or link.`;
 
@@ -140,7 +154,7 @@ Source: ${domain}
 
 ${body}
 
-Answer with {"hasIdentifiableOwner":false,"ownerName":"","contactEmail":"","contactUrl":"","recommendsProducts":false,"usesAffiliateLinks":false,"disclosesAffiliation":false,"note":""}.`;
+Answer with {"hasIdentifiableOwner":false,"ownerName":"","contactEmail":"","contactUrl":"","recommendsProducts":false,"usesAffiliateLinks":false,"disclosesAffiliation":false,"sellsOwnProduct":false,"note":""}.`;
 }
 
 export const inspectPartners: InspectPartnersFn = async (profile, candidates, onProgress) => {

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { PartnerSignals } from '../../shared/types.ts';
 import type { Aggregate } from './internal.ts';
-import { keepOnlyFoundContacts, occursWhole, pagesToFetch, parsePartnerSignals, partnerFitFrom } from './partner.ts';
+import {
+  isVendorOfOwnProduct,
+  keepOnlyFoundContacts,
+  occursWhole,
+  pagesToFetch,
+  parsePartnerSignals,
+  partnerFitFrom,
+  VENDOR_MAX_FIT,
+} from './partner.ts';
 
 const none: PartnerSignals = {
   hasIdentifiableOwner: false,
@@ -95,5 +103,27 @@ describe('pagesToFetch', () => {
   });
   it('skips guesses for path-style domains', () => {
     expect(pagesToFetch(agg('reddit.com/r/saas', 'https://reddit.com/r/saas/x'))).toEqual(['https://reddit.com/r/saas/x']);
+  });
+});
+
+describe('vendor of its own product', () => {
+  const answer = {
+    hasIdentifiableOwner: true,
+    contactEmail: 'hi@feasible.lol',
+    recommendsProducts: true,
+    usesAffiliateLinks: true,
+    disclosesAffiliation: true,
+    note: 'Compares analytics tools and sells its own.',
+  };
+  it('marks the note and caps the fit', () => {
+    const s = parsePartnerSignals({ ...answer, sellsOwnProduct: true });
+    expect(isVendorOfOwnProduct(s)).toBe(true);
+    expect(partnerFitFrom(s)).toBe(VENDOR_MAX_FIT);
+  });
+  it('leaves an ordinary publisher alone', () => {
+    const s = parsePartnerSignals({ ...answer, sellsOwnProduct: 'yes' });
+    expect(isVendorOfOwnProduct(s)).toBe(false);
+    expect(partnerFitFrom(s)).toBe(1);
+    expect(isVendorOfOwnProduct(undefined)).toBe(false);
   });
 });
