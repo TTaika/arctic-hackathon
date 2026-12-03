@@ -11,6 +11,19 @@ const PAGE_CHARS = 6000;
 const MAX_COMPETITORS = 8;
 const MAX_USE_CASES = 6;
 
+// Shared publisher platforms: the roots of PATH_HOSTS and SUBDOMAIN_HOSTS in shared/domains.ts.
+// A bare root ("github.com", not "github.com/acme") names the whole platform, never one owner.
+const PLATFORM_ROOTS = new Set([
+  'substack.com', 'medium.com', 'github.io', 'wordpress.com', 'blogspot.com', 'hashnode.dev', 'beehiiv.com', 'ghost.io',
+  'dev.to', 'github.com', 'youtube.com', 'reddit.com', 'x.com', 'twitter.com', 'linkedin.com',
+]);
+
+/** domainOf(), but '' for a bare shared platform root. */
+function ownerDomain(url: string): string {
+  const d = domainOf(url);
+  return PLATFORM_ROOTS.has(d) ? '' : d;
+}
+
 type Competitor = { name: string; domain: string };
 
 interface LlmProfile {
@@ -91,7 +104,7 @@ export function cleanProfile(input: ProductInput, raw: LlmProfile, pagesRead: bo
 
   const owned = new Set<string>([domain]);
   for (const d of Array.isArray(raw.ownedDomains) ? raw.ownedDomains : []) {
-    const n = domainOf(str(d));
+    const n = ownerDomain(str(d));
     if (n) owned.add(n);
   }
   const ownedDomains = [...owned];
@@ -100,7 +113,7 @@ export function cleanProfile(input: ProductInput, raw: LlmProfile, pagesRead: bo
   for (const c of Array.isArray(raw.competitors) ? raw.competitors : []) {
     if (!c || typeof c !== 'object') continue;
     const name = str((c as Competitor).name);
-    const d = domainOf(str((c as Competitor).domain));
+    const d = ownerDomain(str((c as Competitor).domain));
     if (!name && !d) continue;
     llmCompetitors.push({ name: name || d, domain: d });
   }
@@ -111,9 +124,9 @@ export function cleanProfile(input: ProductInput, raw: LlmProfile, pagesRead: bo
     const e = entry.trim();
     if (!e) continue;
     if (looksLikeDomain(e)) {
-      const d = domainOf(e);
-      const match = llmCompetitors.find((c) => c.domain === d);
-      customer.push({ name: match?.name ?? d, domain: d });
+      const d = ownerDomain(e);
+      const match = d ? llmCompetitors.find((c) => c.domain === d) : undefined;
+      customer.push({ name: match?.name ?? (d || e), domain: d });
     } else {
       const match = llmCompetitors.find((c) => nameKey(c.name) === nameKey(e));
       customer.push({ name: match?.name ?? e, domain: match?.domain ?? '' });

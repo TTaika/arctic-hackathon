@@ -123,6 +123,34 @@ describe('buildProfile', () => {
     await expect(buildProfile({ name: 'P', url: 'https://plausible.io' })).rejects.toThrow(/ANTHROPIC_API_KEY/);
   });
 
+  it('drops bare platform roots from owned domains but keeps handles and subdomains', async () => {
+    askMock.mockResolvedValue({
+      ...llmAnswer,
+      ownedDomains: [
+        'github.com', 'https://x.com/', 'reddit.com', 'medium.com', 'substack.com', 'youtube.com/watch?v=1',
+        'github.com/plausible', 'x.com/plausiblehq', 'https://plausible.substack.com/p/hello',
+      ],
+    });
+    const p = await buildProfile({ name: 'Plausible', url: 'https://plausible.io' });
+    expect(p.ownedDomains).toEqual(['plausible.io', 'github.com/plausible', 'x.com/plausiblehq', 'plausible.substack.com']);
+  });
+
+  it('gives a competitor on a bare platform root an empty domain', async () => {
+    askMock.mockResolvedValue({
+      ...llmAnswer,
+      competitors: [
+        { name: 'Some OSS tool', domain: 'https://github.com' },
+        { name: 'Umami', domain: 'github.com/umami-software' },
+      ],
+    });
+    const p = await buildProfile({ name: 'Plausible', url: 'https://plausible.io', competitors: ['medium.com'] });
+    expect(p.competitors).toEqual([
+      { name: 'medium.com', domain: '' },
+      { name: 'Some OSS tool', domain: '' },
+      { name: 'Umami', domain: 'github.com/umami-software' },
+    ]);
+  });
+
   it('rejects an invalid product URL', async () => {
     await expect(buildProfile({ name: 'P', url: 'not a url' })).rejects.toThrow(/not a valid product URL/);
   });
