@@ -1,6 +1,6 @@
 # Contract
 
-Version: v3
+Version: v4
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -28,7 +28,7 @@ Each sector exports exactly these from its `index.ts`. `src/main.ts` calls nothi
 
 | Sector | Folder | Interface | Functions |
 |---|---|---|---|
-| Simulation | `src/sim/` | `SimApi` | `buildProfile`, `generateQueries`, `runSimulation`; plus `watchCategory`, `monitorResults` from `src/sim/monitors.ts` |
+| Simulation | `src/sim/` | `SimApi` | `buildProfile`, `generateQueries`, `runSimulation`, `simulateDecisions`; plus `watchCategory`, `monitorResults` from `src/sim/monitors.ts` |
 | Ranking | `src/rank/` | `RankApi` | `rankSources`, `computeFocus` |
 | CREEM | `src/creem/` | `CreemApi` | `status`, `sendInvites`, `listInvites`, `getSales`, `createTestCheckout`, `draftOutreach`, `createSubscriptionCheckout` |
 | UI | `src/web/public/` | static files | Served at `/`. No build step, no CDN at run time. |
@@ -62,6 +62,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v4: simulated purchases. New type `AgentDecision`; `Simulation.decisions`, `SimApi.simulateDecisions`, `SourceMetrics.citedIn`, `Visibility.purchases`, score factor `influence`. All optional; additions only.
 - v3: `Outreach` type, `CreemApi.draftOutreach`, `CreemApi.createSubscriptionCheckout`, endpoints `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout`. Additions only.
 - v2: Keenable Monitors. New types `Watch`, `WatchPage`; `Analysis.watch`; endpoint `POST /api/analyses/:id/watch`. `keenable` SDK added. Nothing removed or changed.
 - v1: first full contract: types, shared code, sector functions, endpoints.

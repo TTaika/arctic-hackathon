@@ -78,6 +78,30 @@ export interface SearchRun {
   error?: string;
 }
 
+/**
+ * v4. One simulated purchase: a buying agent read the top results of one search and decided
+ * what to buy. This is the step after search, and it shows which sources shape the choice.
+ */
+export interface AgentDecision {
+  queryId: string;
+  /** Date of the search whose results the agent read (the latest simulated date). */
+  asOf: string;
+  /** The result pages the agent read, in rank order. */
+  readUrls: string[];
+  /** Products the agent weighed, as it named them. */
+  considered: string[];
+  /** The product it would buy, or null when the pages gave it no basis to decide. */
+  chosenProduct: string | null;
+  /** Domain of the chosen product's vendor, when the agent could tell. */
+  chosenDomain: string | null;
+  customerConsidered: boolean;
+  customerChosen: boolean;
+  /** The pages that shaped the decision (a subset of readUrls) and what each contributed. */
+  citations: { url: string; domain: string; why: string }[];
+  /** One to three sentences in the agent's words. */
+  reasoning: string;
+}
+
 export interface SimulationStats {
   planned: number;
   done: number;
@@ -99,6 +123,8 @@ export interface Simulation {
   notes: string[];
   /** The focus this simulation was steered by, if any. */
   focus?: Focus;
+  /** v4. Simulated purchases on the latest date, one per query that had results. */
+  decisions?: AgentDecision[];
 }
 
 export interface Progress {
@@ -115,6 +141,8 @@ export interface SimApi {
     queries: SimQuery[],
     opts: { dates: string[]; maxResults: number; focus?: Focus; onProgress?: (p: Progress) => void },
   ): Promise<Simulation>;
+  /** v4. Lets a buying agent read the latest results of each query and decide what to buy. */
+  simulateDecisions(sim: Simulation, opts?: { onProgress?: (p: Progress) => void }): Promise<AgentDecision[]>;
 }
 
 // ---------- watching (src/sim/monitors.ts, Keenable Monitors) ----------
@@ -221,6 +249,8 @@ export interface SourceMetrics {
   partnerFit: number;
   partnerSignals?: PartnerSignals;
   sales?: SalesEvidence;
+  /** v4. Number of simulated purchases in which the agent cited this source. Absent without decisions. */
+  citedIn?: number;
 }
 
 export interface ScoreFactor {
@@ -284,6 +314,17 @@ export interface Visibility {
   topCompetitors: { domain: string; share: number }[];
   /** Two or three sentences. */
   summary: string;
+  /** v4. What the simulated buying agents bought. Absent when the simulation has no decisions. */
+  purchases?: {
+    /** Decisions on queries that do not name the customer's product. */
+    total: number;
+    customerConsidered: number;
+    customerChosen: number;
+    /** Most chosen products, best first. */
+    topChosen: { product: string; domain: string | null; count: number }[];
+    /** One or two sentences. */
+    summary: string;
+  };
 }
 
 export interface RankingResult {
