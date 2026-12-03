@@ -516,6 +516,13 @@ export interface Opportunity {
      * it does today when it weighs it (`now / considered`). An estimate. Absent when `considered` is 0.
      */
     optimal?: { considered: number; consideredShare: number; bought: number; boughtShare: number };
+    /**
+     * v11. What the proposed affiliates could change, an estimate: the agent weighs the product in
+     * as many more purchases as the affiliates add searches (`found.withAffiliatesShare - found.nowShare`,
+     * capped at all purchases), and buys at today's rate when it weighs it. Counts are rounded.
+     * Absent when `considered` is 0.
+     */
+    withAffiliates?: { considered: number; consideredShare: number; bought: number; boughtShare: number };
     /** Purchases in which the agent never weighed the customer's product: it did not find it. */
     notConsidered: number;
     notConsideredShare: number;

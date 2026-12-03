@@ -52,6 +52,8 @@ describe('computeOpportunity', () => {
     // Today: weighed in 1 of 2 and bought in that one. Best case: weighed in both, bought at the same rate.
     expect(o.bought).toMatchObject({ considered: 1, consideredShare: 0.5 });
     expect(o.bought?.optimal).toEqual({ considered: 2, consideredShare: 1, bought: 2, boughtShare: 1 });
+    // The offered source adds 1 of 4 searches (0.25): weighed in 0.5 + 0.25 of purchases, bought at the same rate.
+    expect(o.bought?.withAffiliates).toEqual({ considered: 2, consideredShare: 0.75, bought: 2, boughtShare: 0.75 });
   });
 
   it('gives zero shares, not NaN, for an empty simulation', () => {

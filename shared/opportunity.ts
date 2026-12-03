@@ -104,6 +104,9 @@ export function computeOpportunity(sim: Simulation, ranking: RankingResult): Opp
     ).length;
     const considered = decisions.filter((d) => d.customerChosen || d.customerConsidered).length;
     const winRate = share(won, considered);
+    const total = decisions.length;
+    const gain = Math.max(0, out.found.withAffiliatesShare - out.found.nowShare);
+    const consideredWith = Math.min(1, share(considered, total) + gain);
     out.bought = {
       total: decisions.length,
       now: won,
@@ -113,6 +116,15 @@ export function computeOpportunity(sim: Simulation, ranking: RankingResult): Opp
       optimal:
         considered > 0
           ? { considered: decisions.length, consideredShare: 1, bought: Math.round(decisions.length * winRate), boughtShare: winRate }
+          : undefined,
+      withAffiliates:
+        considered > 0
+          ? {
+              considered: Math.round(total * consideredWith),
+              consideredShare: consideredWith,
+              bought: Math.round(total * consideredWith * winRate),
+              boughtShare: consideredWith * winRate,
+            }
           : undefined,
       notConsidered,
       notConsideredShare: share(notConsidered, decisions.length),
