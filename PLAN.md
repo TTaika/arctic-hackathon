@@ -1,6 +1,6 @@
 # Plan: visible to buying agents
 
-Brief: `docs/brief.md`. Contract: `CONTRACT.md` (v1). Clock: start 14:25, demo-ready 17:00.
+Brief: `docs/brief.md`. Contract: `CONTRACT.md` (v1). Clock: start 14:25, deadline 17:30.
 
 ## What we build
 
@@ -60,11 +60,12 @@ One web app. A marketer enters a product and gets, from real Keenable searches:
 
 | Time | Milestone |
 |---|---|
-| 14:45 | Contract v1 pushed, all managers have their task |
-| 15:30 | First merge: simulation and ranking run end to end on real data |
-| 16:00 | Second merge: CREEM invitations and UI on the real API |
-| 16:30 | `[freeze]`: only bug fixes on the demo path. Demo product chosen and pre-run |
-| 17:00 | Demo rehearsed twice |
+| 14:55 | Done: all four sectors merged, whole loop runs on real data, UI complete, Keenable monitor wired (contract v2) |
+| 15:15 | Ranking-quality fixes merged (vendors out, one-offs discounted, gold tier, mirrors not owned) |
+| 15:45 | Contract v3 merged: outreach drafts and our own CREEM subscription checkout. Demo product chosen and run over 24 months |
+| 16:15 | CREEM loop done for real in test mode: invitation accepted, test sale paid, sales synced, round 2 run |
+| 16:45 | `[freeze]`: only bug fixes on the demo path |
+| 17:15 | Demo rehearsed twice. Deadline 17:30 |
 
 ## What the humans must do
 

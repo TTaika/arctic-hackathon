@@ -378,6 +378,14 @@ export interface CreemStatus {
   error?: string;
 }
 
+/** A ready-to-send, personal message that goes with a CREEM invitation. Written for a human to send. */
+export interface Outreach {
+  domain: string;
+  subject: string;
+  /** Plain text. Names the evidence, states the offer, and asks the partner to disclose the commission. */
+  body: string;
+}
+
 export interface CreemApi {
   status(): Promise<CreemStatus>;
   sendInvites(reqs: InviteRequest[]): Promise<InviteResult[]>;
@@ -387,6 +395,10 @@ export interface CreemApi {
   getSales(): Promise<AffiliateSales[]>;
   /** A CREEM checkout for the demo product carrying the affiliate's code. Test mode only. */
   createTestCheckout(affiliateCode: string): Promise<{ checkoutUrl: string; mode: 'test' | 'live' }>;
+  /** v3. Drafts the personal message for one source from its ranking evidence and offer. Uses the LLM. */
+  draftOutreach(profile: ProductProfile, source: RankedSource): Promise<Outreach>;
+  /** v3. A CREEM checkout for our own subscription (the pricing in PLAN.md), so we sell ourselves through CREEM. */
+  createSubscriptionCheckout(): Promise<{ checkoutUrl: string; mode: 'test' | 'live' }>;
 }
 
 // ---------- analysis (src/main.ts, HTTP API) ----------

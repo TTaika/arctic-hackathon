@@ -1,6 +1,6 @@
 # Contract
 
-Version: v2
+Version: v3
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -30,7 +30,7 @@ Each sector exports exactly these from its `index.ts`. `src/main.ts` calls nothi
 |---|---|---|---|
 | Simulation | `src/sim/` | `SimApi` | `buildProfile`, `generateQueries`, `runSimulation`; plus `watchCategory`, `monitorResults` from `src/sim/monitors.ts` |
 | Ranking | `src/rank/` | `RankApi` | `rankSources`, `computeFocus` |
-| CREEM | `src/creem/` | `CreemApi` | `status`, `sendInvites`, `listInvites`, `getSales`, `createTestCheckout` |
+| CREEM | `src/creem/` | `CreemApi` | `status`, `sendInvites`, `listInvites`, `getSales`, `createTestCheckout`, `draftOutreach`, `createSubscriptionCheckout` |
 | UI | `src/web/public/` | static files | Served at `/`. No build step, no CDN at run time. |
 
 ## Endpoints
@@ -47,6 +47,8 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 | `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. Reads CREEM, re-ranks with sales, computes the focus. |
 | `POST /api/analyses/:id/rerun` | | `201 { id }` of the next round, steered by the parent's `focus`. |
 | `POST /api/analyses/:id/watch` | | `Watch`. Creates or reuses one Keenable monitor for the category and returns the new pages it found. Call it again to refresh. Also stored as `analysis.watch`. |
+| `POST /api/analyses/:id/outreach` | `{ domain }` | `Outreach`. Drafts the personal message for that source. Wired once the CREEM sector delivers. |
+| `POST /api/creem/subscribe-checkout` | | `{ checkoutUrl, mode }` for our own subscription. Wired once the CREEM sector delivers. |
 | `GET /api/creem/status` | | `CreemStatus` |
 | `POST /api/creem/test-checkout` | `{ affiliateCode }` | `{ checkoutUrl, mode }` |
 
@@ -60,6 +62,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v3: `Outreach` type, `CreemApi.draftOutreach`, `CreemApi.createSubscriptionCheckout`, endpoints `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout`. Additions only.
 - v2: Keenable Monitors. New types `Watch`, `WatchPage`; `Analysis.watch`; endpoint `POST /api/analyses/:id/watch`. `keenable` SDK added. Nothing removed or changed.
 - v1: first full contract: types, shared code, sector functions, endpoints.
 - v0: empty template
