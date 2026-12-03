@@ -82,8 +82,23 @@ describe('purchaseRates and the pooled estimate', () => {
       ],
     } as never;
     const r = purchaseRates([{ simulation: withOwn, ranking, history }]);
-    // found: q02 on 2026-01-01 twice (bought both). not found: q01 on 01-01 and on 02-01 (0 bought, 1 weighed).
-    expect(r).toEqual({ purchases: 4, products: 1, boughtWhenFound: 1, boughtWhenNotFound: 0, consideredWhenFound: 1, consideredWhenNotFound: 0.5 });
+    // found: q02 on 2026-01-01 twice (bought both). not found: q01 on 2026-01-01 (not bought, not weighed).
+    // q01 on 2026-02-01 is left out: no search showed an own page on that date.
+    expect(r).toEqual({ purchases: 3, products: 1, boughtWhenFound: 1, boughtWhenNotFound: 0, consideredWhenFound: 1, consideredWhenNotFound: 0 });
+  });
+
+  it('leaves out dates on which no search showed an own page', () => {
+    const early = [{ queryId: 'q01', asOf: '2025-01-01', readUrls: [], customerChosen: false, customerConsidered: false }] as never;
+    const withEarlyRun = { ...sim, runs: [...sim.runs, { queryId: 'q01', asOf: '2025-01-01', method: 'time-machine', hits: [hit(1, 'rival.com')] }] } as never;
+    const dated = (x: object) =>
+      ({
+        ...x,
+        queries: [{ id: 'q01', namesProduct: false }, { id: 'q02', namesProduct: false }],
+        decisions: (sim.decisions as never[]).map((d: object) => ({ ...d, asOf: '2026-01-01' })),
+      }) as never;
+    const base = purchaseRates([{ simulation: dated(sim), ranking }]);
+    expect(base?.purchases).toBe(3);
+    expect(purchaseRates([{ simulation: dated(withEarlyRun), ranking, history: early }])).toEqual(base);
   });
 
   it('returns undefined when one side has no purchases', () => {

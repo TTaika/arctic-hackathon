@@ -34,7 +34,13 @@ export function purchaseRates(analyses: Stored[]): PurchaseRates | undefined {
   const found = { n: 0, bought: 0, considered: 0 };
   const missing = { n: 0, bought: 0, considered: 0 };
   for (const a of analyses) {
-    const rows = purchases(a);
+    // A date on which no search showed any own page is left out: the product was not on the web
+    // yet (or not under this name), so "not found, not bought" there says nothing about visibility.
+    const owned = new Set(a.ranking.sources.filter((x) => x.class === 'owned').map((x) => x.domain));
+    const live = new Set(
+      a.simulation.runs.filter((r) => r.hits.some((h) => owned.has(h.domain) || owned.has(registrable(h.domain)))).map((r) => r.asOf),
+    );
+    const rows = purchases(a).filter((r) => live.has(r.asOf));
     if (rows.length) products++;
     for (const r of rows) {
       const t = r.found ? found : missing;
