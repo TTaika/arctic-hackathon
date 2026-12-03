@@ -23,7 +23,7 @@ function dateChart(byDate) {
   const y = (v) => padT + (H - padT - padB) * (1 - Math.min(1, Math.max(0, v)));
   const parts = [];
   for (const t of [0, 0.5, 1]) {
-    parts.push(`<line x1="${padL}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="#e2e5ea"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="#5d6470">${Math.round(t * 100)}%</text>`);
+    parts.push(`<line x1="${padL}" x2="${W}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line)"/><text x="${padL - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" style="fill:var(--muted)">${Math.round(t * 100)}%</text>`);
   }
   byDate.forEach((d, i) => {
     const x = padL + slot * i + (slot - bw) / 2;
@@ -32,7 +32,7 @@ function dateChart(byDate) {
       `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - padB - top).toFixed(1)}" rx="2" fill="var(--owned)"><title>${esc(d.asOf)}: ${pct(d.ownedShare)}</title></rect>`,
     );
     if (n <= 14 || i % Math.ceil(n / 12) === 0 || i === n - 1) {
-      parts.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#5d6470">${esc(axisLabel(d.asOf, i, byDate))}</text>`);
+      parts.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" style="fill:var(--muted)">${esc(axisLabel(d.asOf, i, byDate))}</text>`);
     }
   });
   return h('div', { class: 'visibility-chart', html: `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Share of searches with one of your pages, by date">${parts.join('')}</svg>` });

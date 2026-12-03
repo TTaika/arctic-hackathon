@@ -7,7 +7,7 @@
 .visibility-intents { display: flex; flex-direction: column; gap: 8px; }
 .visibility-intent { display: grid; grid-template-columns: 110px 1fr 48px 80px; gap: 10px; align-items: center; }
 .visibility-intent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.visibility-stack { display: flex; height: 24px; border-radius: 6px; overflow: hidden; margin: 12px 0 8px; background: #eef0f3; }
+.visibility-stack { display: flex; height: 24px; border-radius: var(--radius-sm); overflow: hidden; margin: 12px 0 8px; background: var(--track); }
 .visibility-stack span { display: block; height: 100%; }
 .visibility-legend { display: flex; gap: 16px; flex-wrap: wrap; }
 .visibility-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }

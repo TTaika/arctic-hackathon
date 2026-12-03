@@ -5,7 +5,7 @@
 .invite-card { display: grid; gap: 4px; padding: 12px; }
 .invite-error { color: var(--bad); }
 .invite-draft-panel { display: grid; gap: 6px; padding: 8px 0; }
-.invite-draft-body { white-space: pre-wrap; margin: 0; padding: 8px; background: rgba(127, 127, 127, 0.1); border-radius: 6px; font: inherit; user-select: text; }
+.invite-draft-body { white-space: pre-wrap; margin: 0; padding: 8px; background: var(--surface-subtle); border-radius: var(--radius-sm); font: inherit; user-select: text; }
 /* Cards never grow past their grid column: long domains and contact URLs wrap, badges stay whole. */
 .invite-card { min-width: 0; overflow: hidden; }
 .invite-card > * { min-width: 0; }

@@ -14,7 +14,7 @@ function heatRow(src, dates) {
     ...dates.map((d, i) => {
       const c = tl[i] || 0;
       const a = c ? 0.18 + 0.82 * (c / max) : 0;
-      return h('td', { class: `timeline-cell${c ? '' : ' is-zero'}`, title: `${src.domain}, ${d}: ${c} appearance${c === 1 ? '' : 's'}`, style: c ? `background:rgba(29,138,78,${a.toFixed(2)});color:${a > 0.55 ? '#fff' : 'var(--ink)'}` : null }, c ? String(c) : '');
+      return h('td', { class: `timeline-cell${c ? '' : ' is-zero'}`, title: `${src.domain}, ${d}: ${c} appearance${c === 1 ? '' : 's'}`, style: c ? `background:rgb(var(--heat-rgb) / ${a.toFixed(2)});color:${a > 0.55 ? 'var(--on-accent)' : 'var(--ink)'}` : null }, c ? String(c) : '');
     }),
     h('td', { class: 'timeline-trend' }, badge(src.metrics.trend, src.metrics.trend)),
   );

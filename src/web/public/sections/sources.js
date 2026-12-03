@@ -7,16 +7,17 @@ const TABS = [
   ['out-of-reach', 'Out of reach', 'Benchmark only'],
   ['owned', 'Owned', 'Your own pages'],
 ];
+// Factor colours are tokens in styles.css (--factor-*, --chart-1..8), so a restyle only changes :root.
 const FACTOR_COLORS = {
-  reach: '#2f5bea',
-  position: '#7a3db8',
-  persistence: '#1d8a4e',
-  relevance: '#b26a00',
-  partnerFit: '#0e8a9a',
-  sales: '#c2352b',
+  reach: 'var(--factor-reach)',
+  position: 'var(--factor-position)',
+  persistence: 'var(--factor-persistence)',
+  relevance: 'var(--factor-relevance)',
+  partnerFit: 'var(--factor-partner-fit)',
+  sales: 'var(--factor-sales)',
 };
 const FACTOR_LABELS = { reach: 'Reach', position: 'Position', persistence: 'Persistence', relevance: 'Relevance', partnerFit: 'Partner fit', sales: 'Sales', influence: 'Influence on purchases' };
-const EXTRA_COLORS = ['#d6336c', '#5c940d', '#1971c2', '#e8590c', '#6741d9', '#0b7285', '#a61e4d', '#868e96'];
+const EXTRA_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--chart-${i})`);
 const extraColors = new Map();
 const humanize = (f) => {
   const t = String(f ?? '')
