@@ -1,0 +1,6 @@
+/* Styles for sections/invite.js. Prefix classes with .invite- */
+.invite-note { margin: 0 0 12px; }
+.invite-sent-title { margin: 20px 0 8px; font-size: 15px; }
+.invite-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.invite-card { display: grid; gap: 4px; padding: 12px; }
+.invite-error { color: var(--bad); }
