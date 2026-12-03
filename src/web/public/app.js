@@ -18,11 +18,13 @@ import * as owned from './sections/owned.js';
 import * as health from './sections/health.js';
 import * as pricing from './sections/pricing.js';
 import * as watch from './sections/watch.js';
+import * as decisions from './sections/decisions.js';
 
 const SECTIONS = [
   ['start', start, 'Product'],
   ['progress', progress, 'Simulation'],
   ['visibility', visibility, 'Visibility'],
+  ['decisions', decisions, 'Purchases'],
   ['timeline', timeline, 'Over time'],
   ['sources', sources, 'Sources'],
   ['invite', invite, 'Invite'],
