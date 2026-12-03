@@ -7,3 +7,6 @@
 .start-list h3 { margin-bottom: 8px; }
 .start-item { cursor: pointer; }
 .start-item:hover td, .start-item.is-open td { background: var(--accent-soft); }
+/* The product line: the description takes the remaining width, the "New analysis" link stays on one line. */
+.start-compact > :first-child { min-width: 0; flex: 1 1 auto; }
+.start-compact > button.link { white-space: nowrap; flex: 0 0 auto; }
