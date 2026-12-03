@@ -82,6 +82,13 @@ describe('isOwnedDomain', () => {
     expect(isOwnedDomain(sim.profile, 'acme-docs.dev')).toBe(true);
     expect(isOwnedDomain(sim.profile, 'rival.com')).toBe(false);
   });
+  it('matches publisher-platform sources by publisher, not by host', () => {
+    const sim = makeSim([], [], []);
+    sim.profile.ownedDomains = ['github.com/acme'];
+    expect(isOwnedDomain(sim.profile, 'github.com/acme')).toBe(true);
+    expect(isOwnedDomain(sim.profile, 'github.com/other')).toBe(false);
+    expect(isOwnedDomain(sim.profile, 'github.com')).toBe(false);
+  });
 });
 
 describe('aggregate', () => {

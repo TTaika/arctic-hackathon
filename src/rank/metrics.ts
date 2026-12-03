@@ -3,10 +3,17 @@ import { sameSite } from '../../shared/domains.ts';
 import type { ProductProfile, SearchHit, SearchRun, SourceEvidence, Trend } from '../../shared/types.ts';
 import type { Aggregate, AggregateFn, BaseMetrics, SimTotals } from './internal.ts';
 
-/** True when `domain` belongs to the customer (its own domain or one of its owned domains). */
+/**
+ * True when `domain` belongs to the customer (its own domain or one of its owned domains).
+ * Publisher-platform sources ("github.com/acme", "medium.com/@acme") must match by publisher:
+ * shared sameSite() compares registrable hosts only, so it would make every GitHub repo owned
+ * when the customer owns "github.com/acme".
+ */
 export function isOwnedDomain(profile: ProductProfile, domain: string): boolean {
   const owners = [profile.domain, ...(profile.ownedDomains ?? [])].filter(Boolean);
-  return owners.some((o) => sameSite(domain, o));
+  return owners.some((o) =>
+    domain.includes('/') || o.includes('/') ? domain === o || domain.startsWith(`${o}/`) : sameSite(domain, o),
+  );
 }
 
 /**

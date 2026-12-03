@@ -149,6 +149,26 @@ describe('adviseOwned', () => {
     expect(advice[0].evidence).toEqual([`"text of q02" (${D[0]})`]);
   });
 
+  it('flags an intent where the customer is rare, without repeating it as a brand miss', () => {
+    const dates = ['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01'];
+    const sim = makeSim(
+      [
+        { id: 'q01', intent: 'need', topic: 't' },
+        { id: 'q02', intent: 'comparison', topic: 't', namesProduct: true },
+      ],
+      dates,
+      [
+        ...dates.map((d) => ({ q: 'q01', d, hits: ['https://acme.io/'] })),
+        ...dates.map((d, i) => ({ q: 'q02', d, hits: i === 0 ? ['https://acme.io/'] : ['https://rival.com/'] })),
+      ],
+    );
+    const advice = adviseOwned(sim, aggregate(sim).aggregates, classOf);
+    expect(advice).toHaveLength(1);
+    expect(advice[0].issue).toContain('only 1 of 4');
+    expect(advice[0].issue).toContain('rival.com (3 searches)');
+    expect(advice[0].evidence).toEqual([`"text of q02" (${dates[1]})`]);
+  });
+
   it('flags brand searches without the customer', () => {
     const sim = makeSim([{ id: 'q01', intent: 'brand', namesProduct: true }], D, [
       { q: 'q01', d: D[0], hits: ['https://blog.example/'] },
