@@ -89,7 +89,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(-
 a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 h1, h2, h3 { margin: 0; line-height: 1.25; }
 /* Display face: brand, section headings and the big figures. Weight 400: the face is already ultra-bold. */
-h2, .brand, .stat-value, .glance-fig-value, .glance-figure-value { font-family: var(--font-head); font-weight: 400; letter-spacing: -0.02em; }
+h2, .brand { font-family: var(--font-head); font-weight: 400; letter-spacing: -0.02em; }
+.stat-value, .glance-fig-value, .glance-figure-value { font-family: var(--font); font-weight: 700; letter-spacing: -0.02em; }
 h2 { font-size: 26px; line-height: 1.1; }
 h3 { font-size: 16px; font-weight: 700; font-family: var(--font); }
 p { margin: 0.25em 0; }
