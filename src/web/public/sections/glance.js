@@ -1,6 +1,6 @@
 // Section: At a glance (contract v8). The headline numbers from analysis.opportunity.
 // Hidden when the server does not send `opportunity` (old servers, unfinished analyses).
-import { h, badge } from '../ui.js';
+import { h, badge, isDemo } from '../ui.js';
 
 /** Whole-number percent. */
 const p = (v) => `${Math.round((v || 0) * 100)} %`;
@@ -61,28 +61,43 @@ function howManyFind(f) {
     ),
     h('p', { class: 'glance-gain' }, `+${gain} percentage points`, multiple ? ` · ${multiple}× today's reach` : ''),
     h('p', { class: 'small muted' }, `Ceiling with every independent source: ${p(f.withAllIndependentShare)} (${n(f.withAllIndependent)} searches)`),
-    h('p', { class: 'small muted glance-caption' }, 'Upper bound, counted from the searches: it assumes each proposed affiliate covers you on the pages agents already read. Not a sales forecast.'),
   );
 }
 
 function howManyBuy(b) {
+  const o = b.optimal;
+  const figure = (label, share, count) =>
+    h('div', { class: 'glance-buy-figure' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value' }, p(share)), h('div', { class: 'stat-note' }, `${n(count)} of ${n(b.total)}${label === 'Bought' ? ' simulated purchases' : ''}`));
+  const dash = (label) => h('div', { class: 'glance-buy-figure' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value muted' }, '–'));
   return h(
     'div',
     { class: 'card glance-card' },
     h('h3', {}, 'How many more could buy'),
-    h('p', {}, h('strong', {}, `Chosen today: ${p(b.nowShare)}`), ` (${n(b.now)} of ${n(b.total)} simulated purchases).`),
-    h('p', {}, `In ${p(b.notConsideredShare)} (${n(b.notConsidered)} of ${n(b.total)}) the agent never considered you: it did not find you.`),
-    b.reachable > 0 ? h('p', {}, `In ${n(b.reachable)} of those it read a page of a proposed affiliate.`) : null,
-    h('p', { class: 'small muted' }, 'Simulated buying agents on searches that do not name your product, not real buyers.'),
+    h(
+      'div',
+      { class: 'glance-compare' },
+      h('div', {}, h('div', { class: 'glance-col-title' }, 'Today'), figure('Bought', b.nowShare, b.now), figure('Considered', b.consideredShare, b.considered)),
+      h('div', { class: 'glance-arrow', 'aria-hidden': 'true' }, '→'),
+      h(
+        'div',
+        { class: 'glance-up-col' },
+        h('div', { class: 'glance-col-title' }, 'Optimal: every agent finds you'),
+        o ? figure('Bought', o.boughtShare, o.bought) : dash('Bought'),
+        o ? figure('Considered', o.consideredShare, o.considered) : dash('Considered'),
+      ),
+    ),
+    h('p', { class: 'small muted' }, `Simulated buying agents. Optimal assumes today's rate of buying when considered (${n(b.now)} of ${n(b.considered)}).`),
   );
 }
 
 function bestAffiliates(o, ctx) {
-  const top = o.best || [];
+  const ui = (ctx.ui.glance ??= {});
+  const all = o.best || [];
+  const top = ui.showAll ? all : all.slice(0, 3);
   // The first reason sentence of each source, from the ranking.
   const reasonOf = new Map((ctx.analysis?.ranking?.sources || []).map((s) => [s.domain, (s.reasons || [])[0]]));
   // Bars scale by the searches a source appears in; the part without any own page is drawn stronger.
-  const max = Math.max(1, ...top.map((b) => b.searches || 0));
+  const max = Math.max(1, ...all.map((b) => b.searches || 0));
   const barOf = (b) => {
     const all = b.searches || 0;
     const added = all ? ((b.addedSearches || 0) / all) * 100 : 0;
@@ -114,8 +129,13 @@ function bestAffiliates(o, ctx) {
         )
       : h('p', { class: 'muted' }, 'No source has an offer yet.'),
     top.length ? h('p', { class: 'small muted' }, 'Ranked by score: steadiness, position and fit count, not only reach.') : null,
-    o.found.affiliates
-      ? h('button', { class: 'link', onclick: () => ctx.scrollTo('sources') }, `All ${n(o.found.affiliates)} with evidence →`)
+    all.length
+      ? h(
+          'div',
+          { class: 'row glance-best-actions' },
+          all.length > 3 ? h('button', { onclick: () => ((ui.showAll = !ui.showAll), ctx.rerender()) }, ui.showAll ? 'Show less' : 'Show more') : null,
+          h('button', { class: 'primary', onclick: () => openMessage(ctx, all.slice(0, 3).map((b) => b.domain)) }, 'Draft message & send'),
+        )
       : null,
   );
 }
@@ -135,4 +155,113 @@ export function render(root, ctx) {
       bestAffiliates(o, ctx),
     ),
   );
+}
+
+// ---------- "Draft message & send" popup ----------
+
+const EXAMPLE = (domain, product) =>
+  `Hi ${domain} team,\n\nAI buying agents keep reading your pages when people ask about tools like ${product}. We would like to offer you a commission on every sale you refer through a CREEM referral link.\n\nIf you accept, please state the commission on the page, so readers and agents know the recommendation is paid.\n\nBest regards,\nThe ${product} team`;
+
+/**
+ * A modal outside the re-rendered sections, so the editable text survives re-renders.
+ * Drafts come from POST /api/analyses/:id/outreach; "Send" calls POST /api/analyses/:id/invites with the top 3.
+ * In demo affiliate mode nothing is sent and the result says so.
+ */
+function openMessage(ctx, domains) {
+  const a = ctx.analysis;
+  if (!a || !domains.length) return;
+  document.querySelector('.glance-modal')?.remove();
+  const drafts = new Map();
+  let current = domains[0];
+
+  const title = h('h3', {});
+  const status = h('p', { class: 'small muted' });
+  const area = h('textarea', { class: 'glance-modal-text', rows: '14', 'aria-label': 'Message text' });
+  const result = h('div', { class: 'glance-modal-result' });
+  const select =
+    domains.length > 1
+      ? h('select', { 'aria-label': 'Affiliate', onchange: (e) => show(e.target.value) }, domains.map((d) => h('option', { value: d }, d)))
+      : null;
+  const send = h('button', { class: 'primary', onclick: () => doSend() }, 'Send');
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e) => e.key === 'Escape' && close();
+  const overlay = h(
+    'div',
+    { class: 'glance-modal', role: 'dialog', 'aria-modal': 'true', onclick: (e) => e.target === overlay && close() },
+    h(
+      'div',
+      { class: 'glance-modal-box' },
+      h('div', { class: 'glance-modal-head' }, title, h('button', { class: 'link', 'aria-label': 'Close', onclick: close }, 'Close ✕')),
+      select ? h('label', {}, 'Affiliate', select) : null,
+      status,
+      area,
+      h('p', { class: 'small muted' }, `"Send" invites the top ${domains.length} affiliates (${domains.join(', ')}). Partners disclose that they earn a commission.`),
+      h('div', { class: 'row' }, send),
+      result,
+    ),
+  );
+  document.body.append(overlay);
+  document.addEventListener('keydown', onKey);
+
+  async function show(domain) {
+    if (drafts.has(current)) drafts.get(current).text = area.value;
+    current = domain;
+    title.textContent = `Message to ${domain}`;
+    let d = drafts.get(domain);
+    if (!d) {
+      d = { text: '', note: 'Drafting…', loading: true };
+      drafts.set(domain, d);
+      render();
+      try {
+        const o = await ctx.api.outreach(a.id, domain);
+        d.text = `Subject: ${o.subject}\n\n${o.body}`;
+        d.note = 'Draft for you to edit.';
+      } catch {
+        d.text = EXAMPLE(domain, a.input?.name || 'our product');
+        d.note = 'Example text: the draft could not be made.';
+      }
+      d.loading = false;
+    }
+    if (current === domain) render();
+  }
+  function render() {
+    const d = drafts.get(current);
+    status.textContent = d.note;
+    area.value = d.text;
+    area.disabled = d.loading;
+  }
+  async function doSend() {
+    send.disabled = true;
+    send.textContent = 'Sending…';
+    result.replaceChildren();
+    try {
+      const res = await ctx.api.sendInvites(a.id, domains);
+      const byDomain = new Map((ctx.analysis?.invites || []).map((i) => [i.domain, i]));
+      for (const r of res) byDomain.set(r.domain, r);
+      ctx.patchAnalysis({ invites: [...byDomain.values()] });
+      const demo = ctx.affiliateMode === 'demo' || res.some(isDemo);
+      const ok = res.filter((r) => r.status !== 'failed');
+      const failed = res.filter((r) => r.status === 'failed');
+      result.append(
+        h(
+          'p',
+          { class: demo ? 'demo-banner' : 'note' },
+          demo
+            ? `Test data: ${ok.length} test invitation${ok.length === 1 ? '' : 's'} created, nothing was sent.`
+            : `${ok.length} CREEM invitation${ok.length === 1 ? '' : 's'} sent to our own inbox aliases.`,
+        ),
+        ...(failed.length ? [h('p', { class: 'small', style: 'color:var(--bad)' }, failed.map((r) => `${r.domain}: ${r.error || 'failed'}`).join('; '))] : []),
+      );
+    } catch (e) {
+      result.append(h('p', { class: 'small', style: 'color:var(--bad)' }, `Could not create the invitations: ${e.message}`));
+    } finally {
+      send.disabled = false;
+      send.textContent = 'Send';
+    }
+  }
+  show(current);
+  area.focus();
 }

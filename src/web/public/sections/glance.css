@@ -21,3 +21,17 @@
 .glance-best-reason { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--muted); }
 .glance-bar-all { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 35%, transparent) !important; }
 .glance-bar-all i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+
+/* Buy card: two columns of figures, the optimal column in green like the find card. */
+.glance-col-title { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.glance-buy-figure + .glance-buy-figure { margin-top: 8px; }
+.glance-up-col .stat-value { color: var(--ok); }
+.glance-up-col .stat-value.muted { color: var(--muted); }
+.glance-best-actions { gap: 12px; margin-top: 4px; }
+
+/* "Draft message & send" popup. */
+.glance-modal { position: fixed; inset: 0; z-index: 50; background: rgba(22, 25, 31, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.glance-modal-box { background: var(--panel); border-radius: var(--radius); padding: 20px 24px; width: min(760px, 100%); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
+.glance-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.glance-modal-text { width: 100%; font: 14px/1.5 var(--font); resize: vertical; }
+.glance-modal-result:empty { display: none; }
