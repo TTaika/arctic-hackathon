@@ -1,0 +1,7 @@
+{
+  "leader": "lead-agent",
+  "owners": {},
+  "labels": {
+    "lead-agent": "lead"
+  }
+}
