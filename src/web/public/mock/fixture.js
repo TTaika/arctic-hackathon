@@ -517,7 +517,7 @@ export function rankSources(sim, sales) {
 function rankNotes(sim, sources, weights, sales) {
   const independent = sources.filter((s) => s.class === 'independent').length;
   const notes = [`Scored ${independent} independent sources with weights: ${weightsLine(weights)}.`];
-  if (sales && sales.length) notes.push('The sales factor comes from CREEM test-mode purchases. It is test data, not revenue.');
+  if (sales && sales.length) notes.push('The sales factor comes from test data made by the app, not from real sales.');
   if (sim.stats.byMethod['published-before']) notes.push('Persistence and trend are weaker here because searches used published-before, not Time Machine.');
   if (independent < 12) notes.push(`Only ${independent} independent sources were found. Offers are given only where partner fit is plausible.`);
   return notes;
@@ -601,7 +601,8 @@ const OWNED_ADVICE = [
 /** Domains that get sales in the mock: mid-ranked sources, so the re-rank visibly moves them. */
 export const SALES_DOMAINS = ['wpbeginner.com', 'selfh.st'];
 
-export function makeSales(domains = SALES_DOMAINS) {
+export function makeSales(domains = SALES_DOMAINS, mode = 'demo') {
+  const demo = mode !== 'creem';
   const specs = [
     { name: 'Awesome Motive', clicks: 41, conversions: 6, cents: 1620, code: 'WPB-8F2K' },
     { name: 'Ethan Sholly', clicks: 28, conversions: 3, cents: 810, code: 'SELFH-4XQ7' },
@@ -619,7 +620,7 @@ export function makeSales(domains = SALES_DOMAINS) {
       domain,
       status: 'active',
       referralCode: s.code,
-      referralLink: `https://plausible.io/?ref=${s.code}`,
+      referralLink: demo ? '' : `https://plausible.io/?ref=${s.code}`,
       clicks: s.clicks,
       conversions: s.conversions,
       earningsCents: s.cents,
@@ -634,11 +635,13 @@ export function makeSales(domains = SALES_DOMAINS) {
         createdAt: `2026-12-0${1 + (k % 3)}T10:${10 + k}:00Z`,
       })),
       testData: true,
+      source: demo ? 'demo' : 'creem',
     };
   });
 }
 
-export function makeFocus(round, sales) {
+export function makeFocus(round, sales, mode = 'demo') {
+  const note = mode === 'creem' ? '' : ' (test data, not a real sale)';
   const sold = sales.filter((s) => s.conversions > 0);
   const idle = sales.filter((s) => s.conversions === 0);
   const kinds = {};
@@ -648,8 +651,8 @@ export function makeFocus(round, sales) {
   }
   const who = (s) => (s.name && s.name !== s.domain ? `${s.name} (${s.domain})` : s.domain);
   const reasons = [];
-  if (sold[0]) reasons.push(`${who(sold[0])} drove ${sold[0].conversions} test sales from "need" questions about cookie-free tracking, so round ${round} asks more of those.`);
-  if (sold[1]) reasons.push(`${who(sold[1])} converted ${sold[1].conversions} sales on GDPR questions; the GDPR topic gets more weight.`);
+  if (sold[0]) reasons.push(`${who(sold[0])} drove ${sold[0].conversions} test sales from "need" questions about cookie-free tracking, so round ${round} asks more of those${note}.`);
+  if (sold[1]) reasons.push(`${who(sold[1])} converted ${sold[1].conversions} sales on GDPR questions; the GDPR topic gets more weight${note}.`);
   if (idle.length) reasons.push(`${idle.map((s) => s.domain).join(', ')} got no clicks yet, so they get no extra weight in the next round.`);
   return {
     round,

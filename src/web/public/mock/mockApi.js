@@ -21,17 +21,19 @@ const THIN_DOMAINS = ['plausible.io', 'google.com', 'matomo.org', 'alternativeto
 export function createMockApi(variant) {
   const thin = variant === 'thin';
   const errorVariant = variant === 'error';
+  // Default is the server's demo mode (made-up test data). ?mock=creem keeps the CREEM-style records.
+  const mode = variant === 'creem' ? 'creem' : 'demo';
 
   /** id -> record. A record is a finished analysis plus, while it runs, a start time. */
   const store = new Map();
   let counter = 0;
 
   function fullAnalysis(id, { round = 1, parentId, withSales = false, parentFocus, createdAt, input = PRODUCT, thinData = thin } = {}) {
-    const sales = withSales ? makeSales() : undefined;
-    const focus = withSales ? makeFocus(round, sales) : undefined;
+    const sales = withSales ? makeSales(undefined, mode) : undefined;
+    const focus = withSales ? makeFocus(round, sales, mode) : undefined;
     const sim = thinData
       ? buildSimulation({ queryCount: 8, sourceDomains: THIN_DOMAINS, density: 0.4, method: 'published-before', seed: 11, decisionLimit: 3, customerWins: false })
-      : buildSimulation({ focus: round > 1 ? parentFocus || makeFocus(round, makeSales()) : undefined, seed: round > 1 ? 9 : 7 });
+      : buildSimulation({ focus: round > 1 ? parentFocus || makeFocus(round, makeSales(undefined, mode), mode) : undefined, seed: round > 1 ? 9 : 7 });
     const ranking = rankSources(sim, sales);
     if (thinData) {
       // Some independent sources have no offer: too little evidence to suggest a tier.
@@ -44,6 +46,7 @@ export function createMockApi(variant) {
       input,
       options: thinData ? { ...OPTIONS, queryCount: 8 } : { ...OPTIONS },
       status: 'done',
+      affiliateMode: mode,
       progress: { done: sim.stats.planned, total: sim.stats.planned, label: 'Done' },
       round,
       ...(parentId ? { parentId } : {}),
@@ -58,7 +61,7 @@ export function createMockApi(variant) {
   }
 
   function acceptedInvite(domain) {
-    return { domain, sentTo: `invites+${slug(domain)}@example.com`, inviteId: `inv_mock_${slug(domain)}`, status: 'accepted', mode: 'test', createdAt: '2026-11-28T09:30:00Z' };
+    return { domain, sentTo: `invites+${slug(domain)}@example.com`, inviteId: `${mode === 'demo' ? 'demo_inv' : 'inv_mock'}_${slug(domain)}`, status: 'accepted', mode: 'test', createdAt: '2026-11-28T09:30:00Z', source: mode };
   }
 
   function errorAnalysis(id) {
@@ -172,6 +175,7 @@ export function createMockApi(variant) {
         keenable: { key: true, timeMachine: !thin },
         llm: true,
         creem: await creemStatus(),
+        affiliateMode: mode,
         inviteInbox: 'invites@example.com',
       };
     },
@@ -205,10 +209,10 @@ export function createMockApi(variant) {
       for (const domain of domains || []) {
         const prev = a.invites.find((i) => i.domain === domain);
         if (prev) {
-          results.push({ domain, sentTo: prev.sentTo, status: 'duplicate', mode: 'test', error: 'An invitation to this address already exists in CREEM.' });
+          results.push({ domain, sentTo: prev.sentTo, status: 'duplicate', mode: 'test', error: `An invitation to this address already exists${mode === 'creem' ? ' in CREEM' : ''}.`, source: mode });
           continue;
         }
-        const inv = { domain, sentTo: `invites+${slug(domain)}@example.com`, inviteId: `inv_mock_${slug(domain)}_${Date.now() % 100000}`, status: 'pending', mode: 'test', createdAt: new Date().toISOString() };
+        const inv = { domain, sentTo: `invites+${slug(domain)}@example.com`, inviteId: `${mode === 'demo' ? 'demo_inv' : 'inv_mock'}_${slug(domain)}_${Date.now() % 100000}`, status: 'pending', mode: 'test', createdAt: new Date().toISOString(), source: mode };
         a.invites.push(inv);
         results.push(clone(inv));
       }
@@ -223,10 +227,12 @@ export function createMockApi(variant) {
       // Sales come only from sources that were invited.
       const invited = a.invites.map((i) => i.domain);
       if (!invited.length) return clone({ invites: a.invites, sales: [], focus: a.focus, ranking: a.ranking });
-      const sales = makeSales(invited);
-      a.invites = a.invites.map((i) => ({ ...i, status: 'accepted' }));
+      // Demo: three of four invitations accept (every fourth stays pending); only those have sales.
+      const accepted = mode === 'demo' ? invited.filter((_, i) => i % 4 !== 3) : invited;
+      const sales = makeSales(accepted, mode);
+      a.invites = a.invites.map((i) => ({ ...i, status: accepted.includes(i.domain) ? 'accepted' : i.status }));
       a.sales = sales;
-      a.focus = makeFocus(a.round + 1, sales);
+      a.focus = makeFocus(a.round + 1, sales, mode);
       a.ranking = rankSources(a.simulation, sales);
       return clone({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
     },
@@ -283,7 +289,7 @@ export function createMockApi(variant) {
           '',
           `We run ${a.input.name} and found ${domain} while testing what AI buying agents read before they recommend a tool. Your page "${page}" appeared in ${m.queriesHit} of ${a.simulation.queries.length} questions we simulated, at an average rank of ${m.avgRank}.${cited}`,
           '',
-          `We would like to offer you ${tier} through a CREEM referral link, in test mode first. You would get a personal referral code and can see clicks and sales in CREEM.`,
+          `We would like to offer you ${tier} ${mode === 'creem' ? 'through a CREEM referral link, in test mode first. You would get a personal referral code and can see clicks and sales in CREEM.' : 'through a personal referral link. You would get a referral code and can see clicks and sales.'}`,
           '',
           'One request: if you accept, please state the commission on the page, so readers and the agents that read it know the recommendation is paid.',
           '',
