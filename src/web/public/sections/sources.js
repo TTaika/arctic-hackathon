@@ -272,7 +272,7 @@ export function render(root, ctx) {
         showSelect ? h('td', { class: 'sources-check' }, cb) : null,
       ),
     );
-    if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: showSelect ? 9 : 7 }, detail(s))));
+    if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: showSelect ? 9 : 6 }, detail(s))));
   });
 
   root.append(
