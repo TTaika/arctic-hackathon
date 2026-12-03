@@ -84,7 +84,7 @@ export function render(root, ctx) {
     sectionHead(
       '7 · Sales feedback',
       'Sales feedback',
-      'What your invited partners sold in CREEM, and where the next round should look.',
+      demo ? 'Test sales made by this app, and where the next round should look.' : 'What your invited partners sold in CREEM, and where the next round should look.',
       h('button', { disabled: ui.syncing, onclick: sync }, ui.syncing ? (demo ? 'Loading…' : 'Syncing…') : demo ? 'Load test sales' : 'Sync sales from CREEM'),
     ),
   );
@@ -101,7 +101,7 @@ export function render(root, ctx) {
   } else {
     const showLink = sales.some((s) => s.referralLink);
     root.append(
-      sales.some(isDemo) ? demoBanner() : null,
+      ...(demo || sales.some(isDemo) ? [demoBanner()] : []),
       h(
         'table',
         {},

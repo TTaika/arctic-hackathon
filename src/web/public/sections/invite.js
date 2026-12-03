@@ -84,7 +84,7 @@ export function render(root, ctx) {
   );
 
   root.append(
-    sectionHead('6 · Invite', 'Invite partners', 'Invite the sources you picked in the table above to your CREEM affiliate program.', sendBtn),
+    sectionHead('6 · Invite', 'Invite partners', demo ? 'Create test invitations for the sources you picked in the table above. Nothing is sent.' : 'Invite the sources you picked in the table above to your CREEM affiliate program.', sendBtn),
     h(
       'p',
       { class: 'note invite-note' },
@@ -150,9 +150,10 @@ export function render(root, ctx) {
   }
 
   if (invites.length) {
+    const showDemo = demo || invites.some(isDemo);
     root.append(
-      h('h3', { class: 'invite-sent-title' }, invites.some(isDemo) ? 'Test invitations' : 'Invitations in CREEM'),
-      invites.some(isDemo) ? demoBanner() : null,
+      h('h3', { class: 'invite-sent-title' }, showDemo ? 'Test invitations (nothing sent)' : 'Invitations in CREEM'),
+      ...(showDemo ? [demoBanner()] : []),
       h(
         'div',
         { class: 'invite-list' },
@@ -163,7 +164,7 @@ export function render(root, ctx) {
             'div',
             { class: 'card invite-card' },
             h('div', { class: 'row' }, h('strong', {}, i.domain), badge(i.status, i.status), isDemo(i) || i.mode === 'test' ? dataBadge(i) : badge('live')),
-            !isDemo(i) && i.sentTo ? h('div', { class: 'small' }, 'Mailed to: ', h('span', { class: 'mono' }, i.sentTo)) : null,
+            !showDemo && !isDemo(i) && i.sentTo ? h('div', { class: 'small' }, 'Mailed to: ', h('span', { class: 'mono' }, i.sentTo)) : null,
             real ? h('div', { class: 'small muted' }, 'Real contact: ', h('span', { class: 'mono' }, real), ' (shown, not mailed)') : null,
             i.error ? h('div', { class: 'invite-error small' }, i.error) : null,
           );
