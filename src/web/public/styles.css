@@ -39,6 +39,14 @@
   --independent: var(--green);
   --out-of-reach: #d1c6bf;
   --out-of-reach-ink: #5b5956;
+  /* Feature-card pastels (main page): fill / darker band / edge. */
+  --card-green: #a1e0a9; --card-green-band: #8fd498; --card-green-edge: #319751;
+  --card-lavender: #d1c3fe; --card-lavender-band: #bfb0f5; --card-lavender-edge: #927dd0;
+  --card-yellow: #f9d877; --card-yellow-band: #ebc35c; --card-yellow-edge: #c08a1e;
+  --card-peach: #ffc19b; --card-peach-band: #f2ae8a; --card-peach-edge: #ba7a53;
+  --card-blue: #a3cdfb; --card-blue-band: #8bbcf5; --card-blue-edge: #3d7fd6;
+  --on-card-muted: rgb(39 40 42 / 0.75);
+  --win-ink: #319751;
   /* Surfaces: inputs, buttons, inner boxes; text on dark fills. */
   --surface: #ffffff;
   --surface-subtle: #fbf8f6;

@@ -43,3 +43,26 @@
 .glance-band { border: 1px solid var(--violet); box-shadow: var(--edge-violet); border-radius: var(--radius); padding: clamp(14px, 1.4vw, 22px) clamp(16px, 1.6vw, 26px); background: var(--accent-soft); text-align: center; }
 .glance-band-line { font-size: clamp(17px, 1.6vw, 24px); margin: 0 0 4px; line-height: 1.35; }
 .glance-band-line strong { color: var(--ink); white-space: nowrap; }
+
+/* Full-colour feature cards (creem.io look): pastel fill, edge-coloured border and hard bottom edge.
+   Each card sets --fill/--edge; text is ink, muted text the dark tone at 75 %. */
+.glance > .glance-card:first-child { --fill: var(--card-blue); --edge: var(--card-blue-edge); --out-of-reach: rgb(39 40 42 / 0.55); }
+.glance .grid-2 > .glance-big:first-child { --fill: var(--card-yellow); --edge: var(--card-yellow-edge); }
+.glance .grid-2 > .glance-big:nth-child(2) { --fill: var(--card-peach); --edge: var(--card-peach-edge); }
+.glance > .glance-card:last-child { --fill: var(--card-green); --edge: var(--card-green-edge); }
+.glance .glance-card { background: var(--fill); border: 1px solid var(--edge); box-shadow: 0 4px 0 0 var(--edge); color: var(--ink); --muted: var(--on-card-muted); --track: #fff; }
+.glance .glance-card .muted,
+.glance .glance-card .glance-fig-note,
+.glance .glance-card .glance-fig-label,
+.glance .glance-card .glance-col-title,
+.glance .glance-card .glance-arrow,
+.glance .glance-card .glance-best-reason { color: var(--on-card-muted); }
+.glance .glance-card .glance-gain { color: var(--ink); }
+/* "With the proposed affiliates" column: white inset so its figures stay distinct on the fill. */
+.glance .glance-compare > .glance-col:last-child { background: var(--panel); border-radius: 12px; box-shadow: 0 2px 0 0 var(--edge); padding: clamp(10px, 1vw, 16px); }
+.glance .glance-card .glance-up { color: var(--win-ink); }
+/* Best affiliates bars: white track, dark fills. */
+.glance > .glance-card:last-child .bar { background: #fff; }
+.glance > .glance-card:last-child .glance-bar-all { background: rgb(39 40 42 / 0.3) !important; }
+.glance > .glance-card:last-child .glance-bar-all i { background: var(--dark); }
+.glance .glance-card button:not(.primary) { background: #fff; }
