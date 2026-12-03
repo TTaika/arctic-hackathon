@@ -1,1 +1,14 @@
 /* Styles for sections/visibility.js. Prefix classes with .visibility- */
+.visibility-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+.visibility-tiles .stat-value { font-size: 40px; }
+.visibility-summary { margin: 16px 0; font-size: 16px; max-width: 900px; }
+.visibility-grid { margin-top: 8px; }
+.visibility-grid h3 { margin-bottom: 8px; }
+.visibility-intents { display: flex; flex-direction: column; gap: 8px; }
+.visibility-intent { display: grid; grid-template-columns: 110px 1fr 48px 80px; gap: 10px; align-items: center; }
+.visibility-intent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visibility-stack { display: flex; height: 24px; border-radius: 6px; overflow: hidden; margin: 12px 0 8px; background: #eef0f3; }
+.visibility-stack span { display: block; height: 100%; }
+.visibility-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+.visibility-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.visibility-chart svg { display: block; margin-top: 8px; }
