@@ -12,7 +12,7 @@ import type { Aggregate, Classification, PartnerResult } from './internal.ts';
  * How many independent candidates get their pages read for partner fit. Generous, because page
  * reading also unmasks unlisted competitors, which then leave the list.
  */
-const INSPECT_TOP = 30;
+export const INSPECT_TOP = 30;
 
 export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   const progress = opts.onProgress ?? (() => {});

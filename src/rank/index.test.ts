@@ -42,7 +42,7 @@ vi.mock('./partner.ts', async (importOriginal) => {
   };
 });
 
-const { rankSources, computeFocus } = await import('./index.ts');
+const { rankSources, computeFocus, INSPECT_TOP } = await import('./index.ts');
 const { loadPlausibleFixture } = await import('./fixtures.ts');
 
 let sim: Simulation;
@@ -67,7 +67,7 @@ describe('rankSources on the Plausible fixture (offline)', () => {
     // The fake gives inspected candidates a fit of 0.5; everything else keeps the assumed 0.3.
     const inspected = result.sources.filter((s) => s.metrics.partnerFit === 0.5);
     expect(inspected.length).toBeGreaterThan(0);
-    expect(inspected.length).toBeLessThanOrEqual(20);
+    expect(inspected.length).toBeLessThanOrEqual(INSPECT_TOP);
     for (const s of inspected) expect(s.class).toBe('independent');
     expect(result.sources.every((s) => s.metrics.partnerSignals === undefined)).toBe(true);
   });
