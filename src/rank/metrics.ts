@@ -1,5 +1,6 @@
 // Pure aggregation of a Simulation into per-domain metrics. No network, no LLM.
 import { ownsDomain } from './classify.ts';
+import { citationsBySource, decisionsOf } from './decisions.ts';
 import type { ProductProfile, SearchHit, SearchRun, SourceEvidence, Trend } from '../../shared/types.ts';
 import type { Aggregate, AggregateFn, BaseMetrics, SimTotals } from './internal.ts';
 
@@ -93,6 +94,10 @@ export const aggregate: AggregateFn = (sim) => {
     dates: sim.dates.length,
     gapSearches,
   };
+  // v4: simulated purchases. Without decisions nothing below adds a field.
+  const decisionCount = decisionsOf(sim).length;
+  const cited = citationsBySource(sim);
+  if (decisionCount) totals.decisions = decisionCount;
 
   const aggregates: Aggregate[] = [];
   for (const [domain, { appearances, hits }] of byDomain) {
@@ -142,6 +147,8 @@ export const aggregate: AggregateFn = (sim) => {
       firstSeen: seen[0],
       lastSeen: seen[seen.length - 1],
     };
+    const c = cited.get(domain);
+    if (decisionCount) metrics.citedIn = c?.count ?? 0;
 
     const gapAppearances = appearances.filter((a) => a.gap).length;
     aggregates.push({
@@ -152,6 +159,7 @@ export const aggregate: AggregateFn = (sim) => {
       metrics,
       gapCoverage: appearances.length ? gapAppearances / appearances.length : 0,
       gapAppearances,
+      ...(decisionCount ? { citedBy: (c?.queryIds ?? []).map((id) => queryText.get(id) ?? id) } : {}),
     });
   }
 

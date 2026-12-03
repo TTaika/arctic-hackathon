@@ -66,10 +66,30 @@ const TREND_FACTOR: Record<Trend, number> = {
   'one-off': 0.3,
 };
 
-/** The weights to use, with `sales` added and everything renormalized to sum to 1 when sales exist. */
-export function weightsFor(hasSales: boolean): Weights {
+/**
+ * v4. Raw weight of influence before renormalizing: in how many simulated purchases the buying
+ * agent relied on the source. The nearest thing to sales evidence before any sale exists, so it
+ * weighs as much as sales.
+ */
+export const INFLUENCE_WEIGHT = 0.3;
+
+/**
+ * Share of purchases that counts as full influence. Decisions spread their citations over many
+ * pages, so a source cited in half of all purchases is as influential as a source gets.
+ */
+export const INFLUENCE_FULL_SHARE = 0.5;
+
+/** Queries named in the influence reason before "and N more". */
+const MAX_CITED_QUERIES = 3;
+
+/**
+ * The weights to use, renormalized to sum to 1: `sales` added when sales exist, `influence` when
+ * the simulation has decisions. With neither, exactly DEFAULT_WEIGHTS.
+ */
+export function weightsFor(hasSales: boolean, hasDecisions = false): Weights {
   const raw: Weights = { ...DEFAULT_WEIGHTS };
   if (hasSales) raw.sales = SALES_WEIGHT;
+  if (hasDecisions) raw.influence = INFLUENCE_WEIGHT;
   const total = Object.values(raw).reduce((a, b) => a + b, 0);
   const out: Weights = {};
   for (const [k, v] of Object.entries(raw)) out[k] = v / total;
@@ -114,8 +134,11 @@ export function salesValue(ev: SalesEvidence, maxEarnings: number): number {
   return 0;
 }
 
-/** Optional extra input: the source's appearances, so reasons can name real searches. */
-export type ScoreInputWithEvidence = ScoreInput & { evidence?: SourceEvidence[] };
+/**
+ * Optional extra input: the source's appearances, so reasons can name real searches, and (v4) the
+ * texts of the queries whose simulated purchase cited it.
+ */
+export type ScoreInputWithEvidence = ScoreInput & { evidence?: SourceEvidence[]; citedQueries?: string[] };
 
 export function scoreSource(
   input: ScoreInputWithEvidence,
@@ -147,13 +170,19 @@ export function scoreSource(
   if (sales && 'sales' in weights) {
     values.sales = { value: clamp01(sales.value), explanation: salesSentence(sales.evidence) };
   }
+  if ('influence' in weights && t.decisions) values.influence = influenceFactor(m.citedIn ?? 0, t.decisions);
 
   const breakdown: ScoreFactor[] = [];
   let total = 0;
   for (const [factor, weight] of Object.entries(weights)) {
     const v = values[factor] ?? {
       value: 0,
-      explanation: factor === 'sales' ? 'No sales recorded through CREEM yet.' : 'No data for this factor.',
+      explanation:
+        factor === 'sales'
+          ? 'No sales recorded through CREEM yet.'
+          : factor === 'influence'
+            ? 'No simulated purchases to judge it by.'
+            : 'No data for this factor.',
     };
     const points = weight * v.value * 100;
     total += points;
@@ -259,6 +288,19 @@ function partnerFactor(input: ScoreInput): { value: number; explanation: string 
   return { value: clamp01(m.partnerFit), explanation: `Partner fit ${fmt2(m.partnerFit)}: ${signs.join(', ')}.` };
 }
 
+/** v4. Share of simulated purchases that cited the source, full at INFLUENCE_FULL_SHARE. */
+export function influenceFactor(citedIn: number, decisions: number): { value: number; explanation: string } {
+  if (decisions <= 0) return { value: 0, explanation: 'No simulated purchases to judge it by.' };
+  const share = clamp01(citedIn / decisions);
+  if (citedIn <= 0) {
+    return { value: 0, explanation: `The buying agent did not rely on it in any of ${decisions} simulated ${plural(decisions, 'purchase', 'purchases')}.` };
+  }
+  return {
+    value: clamp01(share / INFLUENCE_FULL_SHARE),
+    explanation: `The buying agent relied on it in ${citedIn} of ${decisions} simulated ${plural(decisions, 'purchase', 'purchases')} (${pct(share)}).`,
+  };
+}
+
 function salesSentence(ev: SalesEvidence): string {
   const tag = ev.testData ? ' (CREEM test data)' : ' (CREEM)';
   return `${ev.conversions} ${plural(ev.conversions, 'sale', 'sales')} from ${ev.clicks} ${plural(ev.clicks, 'click', 'clicks')}, earning ${money(ev.earningsCents, ev.currency)}${tag}.`;
@@ -303,6 +345,7 @@ function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], s
     sales: sales
       ? `Through CREEM it brought ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} worth ${money(sales.earningsCents, sales.currency)}${sales.testData ? ' (test data)' : ''}.`
       : undefined,
+    influence: influenceReason(m.citedIn ?? 0, t.decisions ?? 0, input.citedQueries ?? []),
   };
 
   // Strongest factors first; keep 2 to 4 sentences.
@@ -322,6 +365,16 @@ function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], s
   if (out.length < 2) out.push(`It appeared ${m.appearances} ${plural(m.appearances, 'time', 'times')} across ${t.searches} searches.`);
   if (out.length < 2) out.push('The evidence is thin, so treat this rank with care.');
   return out;
+}
+
+/** "The buying agent relied on it in 3 of 20 simulated purchases, for "a", "b" and 1 more." */
+function influenceReason(citedIn: number, decisions: number, queries: string[]): string | undefined {
+  if (citedIn <= 0 || decisions <= 0) return undefined;
+  const head = `The buying agent relied on it in ${citedIn} of ${decisions} simulated ${plural(decisions, 'purchase', 'purchases')}`;
+  if (!queries.length) return `${head}.`;
+  const named = queries.slice(0, MAX_CITED_QUERIES).map((q) => `"${q}"`);
+  const more = queries.length - named.length;
+  return `${head}, for ${list(more > 0 ? [...named, `${more} more`] : named)}.`;
 }
 
 function relevanceReason(input: ScoreInput): string | undefined {
@@ -413,6 +466,8 @@ function offerPhrase(f: ScoreFactor): string | undefined {
       return 'it reaches buyers in searches where the customer is missing';
     case 'sales':
       return 'it has already brought sales';
+    case 'influence':
+      return 'the buying agent relied on it when deciding what to buy';
     default:
       return undefined;
   }
