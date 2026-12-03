@@ -1,11 +1,16 @@
 // Decides per domain: owned, independent or out-of-reach, plus kind and relevance.
-// Rules first (owned, competitors, big platforms), then one LLM call per batch of ~25 domains.
-import { askJson, llmConfigured } from '../../shared/llm.ts';
+// Rules first (owned, competitors, big platforms), then one LLM call per batch of ~10 domains,
+// with split-and-retry when an answer comes back cut off or broken.
+import { askText, extractJson, llmConfigured, type AskOptions } from '../../shared/llm.ts';
 import { registrable, sameSite } from '../../shared/domains.ts';
 import type { ProductProfile, SourceClass, SourceKind } from '../../shared/types.ts';
 import type { Aggregate, Classification, ClassifyFn } from './internal.ts';
 
-const BATCH_SIZE = 25;
+const BATCH_SIZE = 10;
+/** ~10 entries of ~70 tokens each fit easily; the headroom keeps a long-winded answer from being cut off. */
+const MAX_TOKENS = 4000;
+/** A single domain whose answer is unusable is asked this many more times (with a changed prompt). */
+const MAX_SINGLE_RETRIES = 1;
 const MODEL = 'claude-haiku-5-5';
 
 const CLASSES: SourceClass[] = ['owned', 'independent', 'out-of-reach'];
@@ -51,6 +56,7 @@ const NEVER_PARTNERS = [
   'stackexchange.com',
   'quora.com',
   'archive.org',
+  'wordpress.org',
 ];
 
 /** True when `domain` belongs to `owner`. Platform publishers ("x.substack.com", "github.com/acme") must match exactly. */
@@ -169,19 +175,52 @@ export function parseClassification(
   return out;
 }
 
+/**
+ * Pure. Parses a JSON answer; when it was cut off mid-array, keeps every complete entry before the cut.
+ * Throws when not even one complete entry can be recovered.
+ */
+export function salvageJson(text: string): unknown {
+  try {
+    return extractJson<unknown>(text);
+  } catch (first) {
+    const cleaned = text.replace(/```(?:json)?/g, '').trim();
+    const start = cleaned.search(/[[{]/);
+    if (start < 0) throw first;
+    const body = cleaned.slice(start);
+    // Cut after the last complete entry ("},{" or "}, {") and close the array (and the wrapper object).
+    for (let cut = body.lastIndexOf('}'); cut > 0; cut = body.lastIndexOf('}', cut - 1)) {
+      if (!/^\s*,\s*\{/.test(body.slice(cut + 1))) continue;
+      const head = body.slice(0, cut + 1);
+      for (const tail of [']}', ']']) {
+        try {
+          return JSON.parse(head + tail) as unknown;
+        } catch {
+          // try the next way to close it
+        }
+      }
+    }
+    throw first;
+  }
+}
+
+/** Ask the model for text. Injected so tests run without network. */
+export type AskTextFn = (opts: AskOptions) => Promise<string>;
+
 const SYSTEM = `You classify web sources that AI shopping agents read when researching a product category.
 For each source decide:
 - class: "independent" (a third party the product could partner with: blogs, reviewers, comparison sites, newsletters, news, forums, writers),
-  "out-of-reach" (a competitor's own site, another vendor's own site, or anything that would never be an affiliate partner),
+  "out-of-reach" (a competitor's own site, another vendor's own site selling its own product, or anything that would never be an affiliate partner),
   or "owned" (only if it clearly belongs to the product itself).
-- classReason: one plain sentence why.
+  A site that sells its own product in the category is "out-of-reach" with kind "vendor", even when it publishes comparisons.
+- classReason: one short sentence (at most 15 words) why.
 - kind: one of ${KINDS.join(', ')}.
 - relevance: 0..1, how much it writes about the product's category.
 - mentionsCustomer: true only if the samples mention the product by name.
 - mentionsCompetitors: names from the given competitor list that the samples mention, else [].
-Judge only from the samples given. Do not guess beyond them.`;
+Judge only from the samples given. Do not guess beyond them.
+Answer with JSON only. No prose, no code fences.`;
 
-function batchPrompt(profile: ProductProfile, batch: Aggregate[]): string {
+function batchPrompt(profile: ProductProfile, batch: Aggregate[], attempt: number): string {
   const sources = batch.map((a) => ({
     domain: a.domain,
     samples: a.samples.slice(0, 6).map((s) => ({ title: s.title, snippet: s.snippet.slice(0, 300), url: s.url })),
@@ -193,44 +232,92 @@ Competitors: ${profile.competitors.map((c) => `${c.name} (${c.domain})`).join(',
 Sources:
 ${JSON.stringify(sources, null, 1)}
 
-Answer with {"results":[{"domain":"<exactly as given>","class":"...","classReason":"...","kind":"...","relevance":0.0,"mentionsCustomer":false,"mentionsCompetitors":[]}]}, one entry per source.`;
+Answer with {"results":[{"domain":"<exactly as given>","class":"...","classReason":"...","kind":"...","relevance":0.0,"mentionsCustomer":false,"mentionsCompetitors":[]}]}, one entry per source.${
+    // A retry must change the prompt: askText caches answers, so the same prompt returns the same broken answer.
+    attempt > 0 ? `\nRetry ${attempt}: the previous answer was unusable. Keep every classReason under 12 words and close the JSON.` : ''
+  }`;
 }
 
-export const classifySources: ClassifyFn = async (profile, aggregates, onProgress) => {
-  const result = new Map<string, Classification>();
-  const pending: Aggregate[] = [];
-  for (const a of aggregates) {
-    const byRule = classifyByRules(profile, a.domain);
-    if (byRule) result.set(a.domain, byRule);
-    else pending.push(a);
-  }
+export interface ClassifierDeps {
+  ask: AskTextFn;
+  configured: () => boolean;
+  batchSize?: number;
+}
 
-  const batches: Aggregate[][] = [];
-  for (let i = 0; i < pending.length; i += BATCH_SIZE) batches.push(pending.slice(i, i + BATCH_SIZE));
-  const total = batches.length;
-  let done = 0;
-  onProgress?.({ done, total, label: `Classifying ${pending.length} sources (${result.size} decided by rules)` });
+/**
+ * Builds the classifier. Each batch is asked once; entries that come back unusable are asked again:
+ * the leftovers of a partly good answer as their own batch, an answer with nothing usable split in half,
+ * a single domain once more with a changed prompt. Only then a domain falls back. Never throws.
+ */
+export function makeClassifier(deps: ClassifierDeps): ClassifyFn {
+  const batchSize = deps.batchSize ?? BATCH_SIZE;
+  return async (profile, aggregates, onProgress) => {
+    const result = new Map<string, Classification>();
+    const pending: Aggregate[] = [];
+    for (const a of aggregates) {
+      const byRule = classifyByRules(profile, a.domain);
+      if (byRule) result.set(a.domain, byRule);
+      else pending.push(a);
+    }
 
-  const competitorNames = profile.competitors.map((c) => c.name);
-  await Promise.all(
-    batches.map(async (batch) => {
-      const domains = batch.map((a) => a.domain);
-      let parsed: Map<string, Classification>;
-      if (!llmConfigured()) {
-        parsed = new Map(domains.map((d) => [d, fallbackClassification(d, 'no ANTHROPIC_API_KEY configured')]));
-      } else {
-        try {
-          const answer = await askJson<unknown>({ system: SYSTEM, prompt: batchPrompt(profile, batch), model: MODEL, maxTokens: 6000 });
-          parsed = parseClassification(answer, domains, competitorNames);
-        } catch (e) {
-          const msg = (e as Error).message.slice(0, 120);
-          parsed = new Map(domains.map((d) => [d, fallbackClassification(d, `the call failed: ${msg}`)]));
-        }
+    const total = pending.length;
+    let done = 0;
+    onProgress?.({ done, total, label: `Classifying ${total} sources (${result.size} decided by rules)` });
+    const settle = (entries: Iterable<[string, Classification]>) => {
+      for (const [d, c] of entries) {
+        result.set(d, c);
+        done++;
       }
-      for (const [d, c] of parsed) result.set(d, c);
-      done++;
-      onProgress?.({ done, total, label: `Classified batch ${done} of ${total}` });
-    }),
-  );
-  return result;
-};
+      onProgress?.({ done, total, label: `Classified ${done} of ${total} sources` });
+    };
+
+    const competitorNames = profile.competitors.map((c) => c.name);
+
+    const run = async (batch: Aggregate[], attempt: number): Promise<void> => {
+      const domains = batch.map((a) => a.domain);
+      let text: string;
+      try {
+        text = await deps.ask({ system: SYSTEM, prompt: batchPrompt(profile, batch, attempt), model: MODEL, maxTokens: MAX_TOKENS });
+      } catch (e) {
+        // The API itself failed (after the SDK's own retries); splitting would not help.
+        const msg = (e as Error).message.slice(0, 120);
+        settle(domains.map((d) => [d, fallbackClassification(d, `the call failed: ${msg}`)]));
+        return;
+      }
+
+      let parsed: Map<string, Classification> | undefined;
+      let parseError = '';
+      try {
+        parsed = parseClassification(salvageJson(text), domains, competitorNames);
+      } catch (e) {
+        parseError = (e as Error).message.slice(0, 120);
+      }
+      const good = [...(parsed ?? [])].filter(([, c]) => c.decidedBy === 'llm');
+      if (good.length) settle(good);
+      const goodSet = new Set(good.map(([d]) => d));
+      const rest = batch.filter((a) => !goodSet.has(a.domain));
+      if (!rest.length) return;
+
+      if (good.length) return run(rest, 0); // progress made: ask again for the leftovers only
+      if (rest.length > 1) {
+        const half = Math.ceil(rest.length / 2);
+        await Promise.all([run(rest.slice(0, half), 0), run(rest.slice(half), 0)]);
+        return;
+      }
+      if (attempt < MAX_SINGLE_RETRIES) return run(rest, attempt + 1);
+      const d = rest[0].domain;
+      settle([[d, parsed?.get(d) ?? fallbackClassification(d, `its answer could not be parsed: ${parseError}`)]]);
+    };
+
+    if (!deps.configured()) {
+      settle(pending.map((a) => [a.domain, fallbackClassification(a.domain, 'no ANTHROPIC_API_KEY configured')]));
+      return result;
+    }
+    const batches: Aggregate[][] = [];
+    for (let i = 0; i < pending.length; i += batchSize) batches.push(pending.slice(i, i + batchSize));
+    await Promise.all(batches.map((b) => run(b, 0)));
+    return result;
+  };
+}
+
+export const classifySources: ClassifyFn = makeClassifier({ ask: askText, configured: llmConfigured });

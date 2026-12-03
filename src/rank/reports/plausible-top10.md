@@ -14,11 +14,11 @@
 
 ## Visibility
 
-Plausible Analytics's own pages appeared in 93 of 128 simulated searches (73%), at an average best rank of 2.4. It is strongest on need searches (100%) and weakest on comparison searches (4%). Independent sources filled 59% of all result slots; the most visible competitor, posthog.com, appeared in 30% of searches.
+Plausible Analytics's own pages appeared in 93 of 128 simulated searches (73%), at an average best rank of 2.4. It is strongest on need searches (100%) and weakest on comparison searches (4%). Independent sources filled 30% of all result slots; the most visible competitor, posthog.com, appeared in 30% of searches.
 
 - Owned share of searches: 73%
 - Average best owned rank: 2.4
-- By class: owned 17%, independent 59%, out-of-reach 23%
+- By class: owned 17%, independent 30%, out-of-reach 53%
 - Top competitors: posthog.com 30%, simpleanalytics.com 16%, umami.is 9%, matomo.org 5%, usefathom.com 5%
 
 | Intent | Searches | Owned share |
@@ -35,9 +35,157 @@ Plausible Analytics's own pages appeared in 93 of 128 simulated searches (73%), 
 
 Weights: reach 0.25, position 0.20, persistence 0.20, relevance 0.15, partnerFit 0.10, gapCoverage 0.10
 
-### 1. elsop.com (score 56)
+### 1. analytics-alternatives.com (score 67)
 
-- Class: independent. An independent comparison site publishing a Plausible versus Fathom analysis.
+- Class: independent. Third-party comparison and review site covering several analytics tools.
+- Kind: comparison-site
+- Metrics: 18 appearances, reach 25% (4 of 16 queries), avg rank 3.8 (best 1), persistence 88%, trend steady, gap coverage 67% (12 searches without an owned page)
+
+| Factor | Weight | Value | Points | Explanation |
+| --- | --- | --- | --- | --- |
+| reach | 0.25 | 0.25 | 6.3 | Appeared in 4 of 16 queries (25 %). |
+| position | 0.20 | 0.72 | 14.4 | Average rank 3.8 when it appeared, best rank 1. |
+| persistence | 0.20 | 0.88 | 17.5 | Seen on 7 of 8 dates, steady. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Google Analytics, Fathom Analytics and Simple Analytics. |
+| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Mark Sutton, recommends products. |
+| gapCoverage | 0.10 | 0.67 | 6.7 | 12 of its 18 appearances (67 %) were in searches where the customer did not appear. |
+
+**Reasons**
+
+- It was there on 7 of 8 dates from 2026-06-01 to 2026-12-01, steady.
+- It already writes about the customer and about Google Analytics, Fathom Analytics and Simple Analytics.
+- When it appears it ranks 3.8 on average and reached rank 1.
+- It is run by Mark Sutton and recommends products.
+
+**Offer:** silver, 20%. Silver at 20 %: a score of 67 shows solid but not top presence, mainly because it has appeared steadily over time, it writes about the category and it ranks near the top when it appears. The partner discloses the commission to its readers.
+
+**Partner signals**
+
+- Owner: Mark Sutton
+- Contact: https://analytics-alternatives.com/contact/
+- Recommends products: yes; affiliate links: no; discloses affiliation: no
+- Note: Mark Sutton, a solo analytics specialist and consultant, runs a site that reviews and compares privacy-first analytics tools, with no affiliate links or commission disclosure visible in the text and no analytics product of his own.
+
+**Evidence** (3 of 18)
+
+- "Plausible vs Fathom Analytics" on 2026-06-01: rank 6, https://analytics-alternatives.com/plausible-vs-fathom-overview-of-key-features-and-performance
+- "Simple Analytics vs Fathom vs Plausible pricing" on 2026-06-01: rank 2, https://analytics-alternatives.com/simple-analytics-review-2026
+- "Plausible Analytics review" on 2026-06-01: rank 2, https://analytics-alternatives.com/plausible-analytics-review-2026
+
+### 2. cloudhostreview.com (score 63)
+
+- Class: independent. Independent comparison article covering self-hosted analytics options, no product ownership.
+- Kind: comparison-site
+- Metrics: 4 appearances, reach 6% (1 of 16 queries), avg rank 2 (best 1), persistence 50%, trend rising, gap coverage 100% (4 searches without an owned page)
+
+| Factor | Weight | Value | Points | Explanation |
+| --- | --- | --- | --- | --- |
+| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
+| position | 0.20 | 0.90 | 18 | Average rank 2 when it appeared, best rank 1. |
+| persistence | 0.20 | 0.50 | 10 | Seen on 4 of 8 dates, rising. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Umami, Matomo and PostHog. |
+| partnerFit | 0.10 | 0.80 | 8 | Partner fit 0.8: run by Warung Digital Teknologi, recommends products. |
+| gapCoverage | 0.10 | 1 | 10 | 4 of its 4 appearances (100 %) were in searches where the customer did not appear. |
+
+**Reasons**
+
+- When it appears it ranks 2 on average and reached rank 1.
+- It already writes about the customer and about Umami, Matomo and PostHog.
+- It was there on 4 of 8 dates from 2026-09-01 to 2026-12-01, rising.
+- In 4 of its 4 appearances the customer was missing, so it reaches buyers the customer does not.
+
+**Offer:** silver, 20%. Silver at 20 %: a score of 63 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it has appeared steadily over time. The partner discloses the commission to its readers.
+
+**Partner signals**
+
+- Owner: Warung Digital Teknologi
+- Contact: https://cloudhostreview.com/contact
+- Recommends products: yes; affiliate links: no; discloses affiliation: yes
+- Note: CloudHostReview is operated by the agency Warung Digital Teknologi and publishes hosting reviews plus a self-hosted analytics comparison (Plausible, Umami, Matomo). The pages say affiliate relationships are disclosed but show no affiliate links, and no competing analytics product of its own.
+
+**Evidence** (3 of 4)
+
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-09-01: rank 4, https://cloudhostreview.com/article/plausible-vs-umami-vs-matomo-vs-posthog-self-hosted-analytics-vps-2026
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-10-01: rank 1, https://cloudhostreview.com/article/plausible-vs-umami-vs-matomo-self-hosted-analytics-vps-2026
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-11-01: rank 1, https://cloudhostreview.com/article/plausible-vs-umami-vs-matomo-self-hosted-analytics-vps-2026
+
+### 3. opensource-analytics.com (score 59)
+
+- Class: independent. Independent guide site comparing self-hosted analytics tools, a potential partner.
+- Kind: blog
+- Metrics: 8 appearances, reach 13% (2 of 16 queries), avg rank 3.6 (best 1), persistence 88%, trend steady, gap coverage 13% (1 searches without an owned page)
+
+| Factor | Weight | Value | Points | Explanation |
+| --- | --- | --- | --- | --- |
+| reach | 0.25 | 0.13 | 3.1 | Appeared in 2 of 16 queries (13 %). |
+| position | 0.20 | 0.74 | 14.8 | Average rank 3.6 when it appeared, best rank 1. |
+| persistence | 0.20 | 0.88 | 17.5 | Seen on 7 of 8 dates, steady. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.95; mentions Matomo and Umami. |
+| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Marko Savran, recommends products. |
+| gapCoverage | 0.10 | 0.13 | 1.3 | 1 of its 8 appearances (13 %) were in searches where the customer did not appear. |
+
+**Reasons**
+
+- It was there on 7 of 8 dates from 2026-06-01 to 2026-12-01, steady.
+- It covers competitors such as Matomo and Umami, so the category fits.
+- When it appears it ranks 3.6 on average and reached rank 1.
+- It is run by Marko Savran and recommends products.
+
+**Offer:** silver, 20%. Silver at 20 %: a score of 59 shows solid but not top presence, mainly because it has appeared steadily over time, it writes about the category and it ranks near the top when it appears. The partner discloses the commission to its readers.
+
+**Partner signals**
+
+- Owner: Marko Savran
+- Contact: https://opensource-analytics.com/contact
+- Recommends products: yes; affiliate links: no; discloses affiliation: no
+- Note: Marko Savran, a Warsaw-based analyst, runs a blog that reviews and recommends open source analytics tools (Umami, Plausible CE, Matomo) and offers setup and migration consulting around them. The pages show no affiliate links or commission disclosure, and he does not sell a product of his own. Dropped an email address not found on the fetched pages.
+
+**Evidence** (3 of 8)
+
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-06-01: rank 9, https://opensource-analytics.com/self-hosted-analytics-complete-guide
+- "Free or low-cost GDPR-compliant analytics for a nonprofit with about 50k monthly pageviews" on 2026-06-01: rank 1, https://opensource-analytics.com/nonprofit-website-analytics-gdpr-safe-and-free
+- "Free or low-cost GDPR-compliant analytics for a nonprofit with about 50k monthly pageviews" on 2026-07-01: rank 3, https://opensource-analytics.com/nonprofit-website-analytics-gdpr-safe-and-free
+
+### 4. valebyte.com (score 58)
+
+- Class: independent. Hosting company blog comparing self-hosted analytics tools without selling one of them.
+- Kind: blog
+- Metrics: 3 appearances, reach 6% (1 of 16 queries), avg rank 1.3 (best 1), persistence 38%, trend steady, gap coverage 100% (3 searches without an owned page)
+
+| Factor | Weight | Value | Points | Explanation |
+| --- | --- | --- | --- | --- |
+| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
+| position | 0.20 | 0.97 | 19.4 | Average rank 1.3 when it appeared, best rank 1. |
+| persistence | 0.20 | 0.38 | 7.5 | Seen on 3 of 8 dates, steady. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Umami and Matomo. |
+| partnerFit | 0.10 | 0.45 | 4.5 | Partner fit 0.45: no identifiable owner, recommends products. |
+| gapCoverage | 0.10 | 1 | 10 | 3 of its 3 appearances (100 %) were in searches where the customer did not appear. |
+
+**Reasons**
+
+- When it appears it ranks 1.3 on average and reached rank 1.
+- It already writes about the customer and about Umami and Matomo.
+- In 3 of its 3 appearances the customer was missing, so it reaches buyers the customer does not.
+- It was there on 3 of 8 dates from 2026-08-01 to 2026-10-01, steady.
+
+**Offer:** silver, 20%. Silver at 20 %: a score of 58 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
+
+**Partner signals**
+
+- Owner: not identifiable
+- Contact: https://valebyte.com/contact
+- Recommends products: yes; affiliate links: no; discloses affiliation: no
+- Note: Valebyte is a dedicated server and VPS hosting provider whose blog compares self-hosted analytics tools (Umami, Plausible, Matomo) and links only to its own server catalog; no named owner, affiliate links or commission disclosure appear, and it does not sell a competing analytics product.
+
+**Evidence** (3 of 3)
+
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-08-01: rank 1, https://valebyte.com/en/blog/plausible-vs-umami-vs-matomo-2026-self-hosted-analytics-compared
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-09-01: rank 1, https://valebyte.com/en/blog/plausible-vs-umami-vs-matomo-2026-self-hosted-analytics-compared
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-10-01: rank 2, https://valebyte.com/en/blog/plausible-vs-umami-vs-matomo-2026-self-hosted-analytics-compared
+
+### 5. elsop.com (score 56)
+
+- Class: independent. Independent comparison site evaluating Plausible against Fathom Analytics.
 - Kind: comparison-site
 - Metrics: 3 appearances, reach 6% (1 of 16 queries), avg rank 3 (best 2), persistence 38%, trend new, gap coverage 100% (3 searches without an owned page)
 
@@ -46,8 +194,8 @@ Weights: reach 0.25, position 0.20, persistence 0.20, relevance 0.15, partnerFit
 | reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
 | position | 0.20 | 0.80 | 16 | Average rank 3 when it appeared, best rank 2. |
 | persistence | 0.20 | 0.30 | 6 | Seen on 3 of 8 dates, new in recent dates. |
-| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Fathom Analytics. |
-| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Alex Savich, recommends products. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.95; already mentions the customer; mentions Fathom Analytics. |
+| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Elsop Insights, recommends products. |
 | gapCoverage | 0.10 | 1 | 10 | 3 of its 3 appearances (100 %) were in searches where the customer did not appear. |
 
 **Reasons**
@@ -55,16 +203,16 @@ Weights: reach 0.25, position 0.20, persistence 0.20, relevance 0.15, partnerFit
 - When it appears it ranks 3 on average and reached rank 2.
 - It already writes about the customer and about Fathom Analytics.
 - In 3 of its 3 appearances the customer was missing, so it reaches buyers the customer does not.
-- It is run by Alex Savich and recommends products.
+- It is run by Elsop Insights and recommends products.
 
 **Offer:** silver, 20%. Silver at 20 %: a score of 56 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
 
 **Partner signals**
 
-- Owner: Alex Savich
+- Owner: Elsop Insights
 - Contact: https://elsop.com/contact
 - Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: Elsop Insights is a digital marketing news site whose editor is named as Alex Savich; it publishes side-by-side comparisons of analytics tools and has a contact form, but the pages show no affiliate links or commission disclosure.
+- Note: Elsop Insights is a digital marketing news site, edited by Alex Savich, that publishes data-driven comparisons of analytics tools such as Plausible and Fathom, plus free utilities, and the pages show no affiliate links or commission disclosure.
 
 **Evidence** (3 of 3)
 
@@ -72,335 +220,196 @@ Weights: reach 0.25, position 0.20, persistence 0.20, relevance 0.15, partnerFit
 - "Plausible vs Fathom Analytics" on 2026-11-01: rank 2, https://elsop.com/analytics-tools/compare/plausible-vs-fathom
 - "Plausible vs Fathom Analytics" on 2026-12-01: rank 5, https://elsop.com/analytics-tools/compare/plausible-vs-fathom
 
-### 2. decisionwire.com (score 53)
+### 6. dev.to/alanwest (score 55)
 
-- Class: independent. An independent comparison site publishes fact-checked head-to-head pages of Plausible and Fathom.
-- Kind: comparison-site
-- Metrics: 2 appearances, reach 6% (1 of 16 queries), avg rank 4.5 (best 3), persistence 25%, trend steady, gap coverage 100% (2 searches without an owned page)
-
-| Factor | Weight | Value | Points | Explanation |
-| --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 0.65 | 13 | Average rank 4.5 when it appeared, best rank 3. |
-| persistence | 0.20 | 0.25 | 5 | Seen on 2 of 8 dates, steady. |
-| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Fathom Analytics. |
-| partnerFit | 0.10 | 0.80 | 8 | Partner fit 0.8: run by Corbett Barr, recommends products, uses disclosed affiliate links. |
-| gapCoverage | 0.10 | 1 | 10 | 2 of its 2 appearances (100 %) were in searches where the customer did not appear. |
-
-**Reasons**
-
-- It already writes about the customer and about Fathom Analytics.
-- When it appears it ranks 4.5 on average and reached rank 3.
-- In 2 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-- It is run by Corbett Barr, recommends products and already uses openly disclosed affiliate links.
-
-**Offer:** silver, 20%. Silver at 20 %: a score of 53 shows solid but not top presence, mainly because it writes about the category, it ranks near the top when it appears and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
-
-**Partner signals**
-
-- Owner: Corbett Barr
-- Contact: none found
-- Recommends products: yes; affiliate links: yes; discloses affiliation: yes
-- Note: DecisionWire is built and led by founder Corbett Barr, compares software products such as Plausible and Fathom, and states it is funded by affiliate commissions from some outbound vendor links, but the text gives no explicit contact email or contact URL.
-
-**Evidence** (2 of 2)
-
-- "Plausible vs Fathom Analytics" on 2026-08-01: rank 3, https://decisionwire.com/compare/fathom-analytics-vs-plausible-analytics
-- "Plausible vs Fathom Analytics" on 2026-09-01: rank 6, https://decisionwire.com/compare/fathom-analytics-vs-plausible-analytics
-
-### 3. dev.to/pickuma (score 53)
-
-- Class: independent. An independent comparison of Fathom and Plausible pricing and features written for indie site owners.
+- Class: independent. Independent developer blog comparing analytics tools from production experience.
 - Kind: blog
-- Metrics: 2 appearances, reach 6% (1 of 16 queries), avg rank 1.5 (best 1), persistence 25%, trend steady, gap coverage 100% (2 searches without an owned page)
+- Metrics: 13 appearances, reach 19% (3 of 16 queries), avg rank 4.4 (best 1), persistence 100%, trend fading, gap coverage 54% (7 searches without an owned page)
 
 | Factor | Weight | Value | Points | Explanation |
 | --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 0.95 | 19 | Average rank 1.5 when it appeared, best rank 1. |
-| persistence | 0.20 | 0.25 | 5 | Seen on 2 of 8 dates, steady. |
-| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Fathom Analytics. |
-| partnerFit | 0.10 | 0.25 | 2.5 | Partner fit 0.25: no identifiable owner, recommends products. |
-| gapCoverage | 0.10 | 1 | 10 | 2 of its 2 appearances (100 %) were in searches where the customer did not appear. |
+| reach | 0.25 | 0.19 | 4.7 | Appeared in 3 of 16 queries (19 %). |
+| position | 0.20 | 0.66 | 13.2 | Average rank 4.4 when it appeared, best rank 1. |
+| persistence | 0.20 | 0.60 | 12 | Seen on 8 of 8 dates, fading. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Google Analytics, Fathom Analytics and Umami. |
+| partnerFit | 0.10 | 0.50 | 5 | Partner fit 0.5: run by alanwest, recommends products. |
+| gapCoverage | 0.10 | 0.54 | 5.4 | 7 of its 13 appearances (54 %) were in searches where the customer did not appear. |
 
 **Reasons**
 
-- When it appears it ranks 1.5 on average and reached rank 1.
-- It already writes about the customer and about Fathom Analytics.
-- In 2 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-- It was there on 2 of 8 dates from 2026-08-01 to 2026-09-01, steady.
+- It already writes about the customer and about Google Analytics, Fathom Analytics and Umami.
+- When it appears it ranks 4.4 on average and reached rank 1.
+- It was there on 8 of 8 dates from 2026-05-01 to 2026-12-01, fading.
+- In 7 of its 13 appearances the customer was missing, so it reaches buyers the customer does not.
 
-**Offer:** silver, 20%. Silver at 20 %: a score of 53 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
+**Offer:** silver, 20%. Silver at 20 %: a score of 55 shows solid but not top presence, mainly because it writes about the category, it ranks near the top when it appears and it has appeared steadily over time. The partner discloses the commission to its readers.
 
 **Partner signals**
 
-- Owner: not identifiable
+- Owner: alanwest
 - Contact: none found
 - Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: The page is a Fathom vs Plausible comparison that recommends which to pick, published under the handle 'pickuma' (also pickuma.com and @pickuma.bsky.social), but it names no person or company as owner, has no contact email or contact page, shows no affiliate links, and makes no commission disclosure.
+- Note: A dev.to post by the user 'alanwest' compares Umami, Plausible and Fathom as Google Analytics replacements and recommends them, with no visible affiliate links, commission disclosure, contact details or product of his own in the text shown.
 
-**Evidence** (2 of 2)
+**Evidence** (3 of 13)
 
-- "Plausible vs Fathom Analytics" on 2026-08-01: rank 1, https://dev.to/pickuma/fathom-vs-plausible-privacy-first-analytics-compared-for-indie-sites-in-2026-4l3g
-- "Plausible vs Fathom Analytics" on 2026-09-01: rank 2, https://dev.to/pickuma/fathom-vs-plausible-privacy-first-analytics-compared-for-indie-sites-in-2026-4l3g
+- "Plausible vs Fathom Analytics" on 2026-05-01: rank 2, https://dev.to/alanwest/migrating-from-google-analytics-to-privacy-focused-alternatives-mcl
+- "Google Analytics alternative" on 2026-05-01: rank 8, https://dev.to/alanwest/google-analytics-alternatives-umami-vs-plausible-vs-fathom-in-2026-280i
+- "We are leaving Google Analytics 4 because it is too complex and has GDPR problems in Europe. What are good privacy-first alternatives?" on 2026-05-01: rank 1, https://dev.to/alanwest/google-analytics-alternatives-umami-vs-plausible-vs-fathom-in-2026-280i
 
-### 4. analytics-alternatives.com (score 52)
+### 7. aaronjbecker.com (score 55)
 
-- Class: independent. Not judged by the language model (the call failed: Expected ',' or ']' after array element in JSON at position 4954 (line 1 column 4955)); kept as independent so it stays visible.
-- Kind: other
-- Metrics: 18 appearances, reach 25% (4 of 16 queries), avg rank 3.8 (best 1), persistence 88%, trend steady, gap coverage 67% (12 searches without an owned page)
+- Class: independent. Personal blog post comparing self-hosted analytics tools, not tied to any vendor.
+- Kind: blog
+- Metrics: 6 appearances, reach 6% (1 of 16 queries), avg rank 3.8 (best 1), persistence 75%, trend fading, gap coverage 100% (6 searches without an owned page)
 
 | Factor | Weight | Value | Points | Explanation |
 | --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.25 | 6.3 | Appeared in 4 of 16 queries (25 %). |
+| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
 | position | 0.20 | 0.72 | 14.4 | Average rank 3.8 when it appeared, best rank 1. |
-| persistence | 0.20 | 0.88 | 17.5 | Seen on 7 of 8 dates, steady. |
-| relevance | 0.15 | 0 | 0 | Category relevance 0. |
-| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Mark Sutton, recommends products. |
-| gapCoverage | 0.10 | 0.67 | 6.7 | 12 of its 18 appearances (67 %) were in searches where the customer did not appear. |
+| persistence | 0.20 | 0.45 | 9 | Seen on 6 of 8 dates, fading. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Google Analytics, Matomo and Umami. |
+| partnerFit | 0.10 | 0.50 | 5 | Partner fit 0.5: run by an identifiable owner, recommends products. |
+| gapCoverage | 0.10 | 1 | 10 | 6 of its 6 appearances (100 %) were in searches where the customer did not appear. |
 
 **Reasons**
 
-- It was there on 7 of 8 dates from 2026-06-01 to 2026-12-01, steady.
+- It already writes about the customer and about Google Analytics, Matomo and Umami.
 - When it appears it ranks 3.8 on average and reached rank 1.
-- It is run by Mark Sutton and recommends products.
-- In 12 of its 18 appearances the customer was missing, so it reaches buyers the customer does not.
+- In 6 of its 6 appearances the customer was missing, so it reaches buyers the customer does not.
+- It was there on 6 of 8 dates from 2026-05-01 to 2026-10-01, fading.
 
-**Offer:** silver, 20%. Silver at 20 %: a score of 52 shows solid but not top presence, mainly because it has appeared steadily over time, it ranks near the top when it appears and it looks like a realistic affiliate. The partner discloses the commission to its readers.
-
-**Partner signals**
-
-- Owner: Mark Sutton
-- Contact: https://analytics-alternatives.com/contact/
-- Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: The site is run by Mark Sutton, a named individual, who reviews and compares privacy-friendly analytics tools such as Plausible, and the pages show a contact page but no affiliate links or commission disclosure (the email address is hidden behind a 'Show email' button).
-
-**Evidence** (3 of 18)
-
-- "Plausible vs Fathom Analytics" on 2026-06-01: rank 6, https://analytics-alternatives.com/plausible-vs-fathom-overview-of-key-features-and-performance
-- "Simple Analytics vs Fathom vs Plausible pricing" on 2026-06-01: rank 2, https://analytics-alternatives.com/simple-analytics-review-2026
-- "Plausible Analytics review" on 2026-06-01: rank 2, https://analytics-alternatives.com/plausible-analytics-review-2026
-
-### 5. feasible.lol (score 52)
-
-- Class: independent. A third-party pricing comparison of analytics tools that does not appear to be owned by any listed vendor.
-- Kind: comparison-site
-- Metrics: 2 appearances, reach 6% (1 of 16 queries), avg rank 3 (best 2), persistence 25%, trend new, gap coverage 100% (2 searches without an owned page)
-
-| Factor | Weight | Value | Points | Explanation |
-| --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 0.80 | 16 | Average rank 3 when it appeared, best rank 2. |
-| persistence | 0.20 | 0.20 | 4 | Seen on 2 of 8 dates, new in recent dates. |
-| relevance | 0.15 | 0.90 | 13.5 | Category relevance 0.8; mentions Fathom Analytics and Simple Analytics. |
-| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Cloudmanic Labs, LLC, recommends products. |
-| gapCoverage | 0.10 | 1 | 10 | 2 of its 2 appearances (100 %) were in searches where the customer did not appear. |
-
-**Reasons**
-
-- When it appears it ranks 3 on average and reached rank 2.
-- It covers competitors such as Fathom Analytics and Simple Analytics, so the category fits.
-- In 2 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-- It is run by Cloudmanic Labs, LLC and recommends products.
-
-**Offer:** silver, 20%. Silver at 20 %: a score of 52 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
+**Offer:** silver, 20%. Silver at 20 %: a score of 55 shows solid but not top presence, mainly because it writes about the category, it ranks near the top when it appears and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
 
 **Partner signals**
 
-- Owner: Cloudmanic Labs, LLC
-- Contact: help@feasible.lol
-- Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: Feasible is the vendor's own product, run by Cloudmanic Labs (founded by Spicer Matthews), and its pricing comparison of analytics vendors discloses that it makes one of them; no affiliate links or commission earnings are mentioned, and the site earns money by selling its own subscriptions.
-
-**Evidence** (2 of 2)
-
-- "Simple Analytics vs Fathom vs Plausible pricing" on 2026-10-01: rank 2, https://feasible.lol/compare/pricing
-- "Simple Analytics vs Fathom vs Plausible pricing" on 2026-11-01: rank 4, https://feasible.lol/compare/pricing
-
-### 6. marketingshot.com (score 52)
-
-- Class: independent. Third-party blog reviews and pricing comparisons of Plausible and Fathom.
-- Kind: review-site
-- Metrics: 2 appearances, reach 13% (2 of 16 queries), avg rank 3 (best 3), persistence 13%, trend one-off, gap coverage 100% (2 searches without an owned page)
-
-| Factor | Weight | Value | Points | Explanation |
-| --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.13 | 3.1 | Appeared in 2 of 16 queries (13 %). |
-| position | 0.20 | 0.80 | 16 | Average rank 3 when it appeared, best rank 3. |
-| persistence | 0.20 | 0.04 | 0.8 | Seen on 1 of 8 dates, a one-off. |
-| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Fathom Analytics and Google Analytics. |
-| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Dupple, recommends products. |
-| gapCoverage | 0.10 | 1 | 10 | 2 of its 2 appearances (100 %) were in searches where the customer did not appear. |
-
-**Reasons**
-
-- When it appears it ranks 3 on average and reached rank 3.
-- It already writes about the customer and about Fathom Analytics and Google Analytics.
-- In 2 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-- It is run by Dupple and recommends products.
-
-**Offer:** silver, 20%. Silver at 20 %: a score of 52 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
-
-**Partner signals**
-
-- Owner: Dupple
-- Contact: louis@dupple.com, https://marketingshot.com/contact
-- Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: MarketingShot is a newsletter and review site published by Dupple (founded by Louis Corneloup) that compares products such as Plausible and Fathom, and its About page says only that some offers 'may be paid placements or contain affiliate links', without confirming affiliate links or stating that it earns commissions.
-
-**Evidence** (2 of 2)
-
-- "Plausible vs Fathom Analytics" on 2026-12-01: rank 3, https://marketingshot.com/blog/plausible-vs-fathom
-- "Plausible Analytics review" on 2026-12-01: rank 3, https://marketingshot.com/reviews/plausible-review
-
-### 7. vds.guru (score 52)
-
-- Class: independent. An independent blog comparing self-hosted Plausible, Umami, and Matomo.
-- Kind: blog
-- Metrics: 1 appearances, reach 6% (1 of 16 queries), avg rank 1 (best 1), persistence 13%, trend one-off, gap coverage 100% (1 searches without an owned page)
-
-| Factor | Weight | Value | Points | Explanation |
-| --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 1 | 20 | Average rank 1 when it appeared, best rank 1. |
-| persistence | 0.20 | 0.04 | 0.8 | Seen on 1 of 8 dates, a one-off. |
-| relevance | 0.15 | 1 | 15 | Category relevance 0.85; already mentions the customer; mentions Umami and Matomo. |
-| partnerFit | 0.10 | 0.50 | 5 | Partner fit 0.5: run by DeRoy LLC, recommends products. |
-| gapCoverage | 0.10 | 1 | 10 | 1 of its 1 appearances (100 %) were in searches where the customer did not appear. |
-
-**Reasons**
-
-- When it appears it ranks 1 on average and reached rank 1.
-- It already writes about the customer and about Umami and Matomo.
-- In 1 of its 1 appearances the customer was missing, so it reaches buyers the customer does not.
-- It is run by DeRoy LLC and recommends products.
-
-**Offer:** silver, 20%. Silver at 20 %: a score of 52 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
-
-**Partner signals**
-
-- Owner: DeRoy LLC
+- Owner: identifiable, name not found
 - Contact: none found
 - Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: vds.guru is a hosting brand of DeRoy LLC whose blog post compares Plausible, Umami and Matomo and recommends which to pick, but the links shown only promote its own VPS plans, with no affiliate links, commission disclosure or contact address in the text.
+- Note: Personal blog by Aaron J Becker (the name is taken from the domain and site title) that compares Umami, Plausible and Matomo and picks Umami; the pages show no affiliate links, no commission disclosure and no product of his own, and no contact details appear in the text.
 
-**Evidence** (1 of 1)
+**Evidence** (3 of 6)
 
-- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-12-01: rank 1, https://vds.guru/blog/post/plausible-vs-umami-vs-matomo-self-hosted-web-analytics
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-05-01: rank 2, https://aaronjbecker.com/posts/umami-vs-plausible-vs-matomo-self-hosted-analytics
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-06-01: rank 3, https://aaronjbecker.com/posts/umami-vs-plausible-vs-matomo-self-hosted-analytics
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-07-01: rank 1, https://aaronjbecker.com/posts/umami-vs-plausible-vs-matomo-self-hosted-analytics
 
-### 8. stackmatchup.com (score 51)
+### 8. softwarecrit.com (score 54)
 
-- Class: independent. A third-party comparison verdict of Plausible and Fathom.
-- Kind: comparison-site
-- Metrics: 2 appearances, reach 6% (1 of 16 queries), avg rank 5 (best 3), persistence 25%, trend rising, gap coverage 100% (2 searches without an owned page)
+- Class: independent. Independent software review site with a dedicated Plausible review.
+- Kind: review-site
+- Metrics: 7 appearances, reach 6% (1 of 16 queries), avg rank 4.3 (best 1), persistence 88%, trend steady, gap coverage 0% (0 searches without an owned page)
 
 | Factor | Weight | Value | Points | Explanation |
 | --- | --- | --- | --- | --- |
 | reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 0.60 | 12 | Average rank 5 when it appeared, best rank 3. |
-| persistence | 0.20 | 0.25 | 5 | Seen on 2 of 8 dates, rising. |
+| position | 0.20 | 0.67 | 13.4 | Average rank 4.3 when it appeared, best rank 1. |
+| persistence | 0.20 | 0.88 | 17.5 | Seen on 7 of 8 dates, steady. |
 | relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer. |
-| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Faheem Iqbal, recommends products. |
-| gapCoverage | 0.10 | 1 | 10 | 2 of its 2 appearances (100 %) were in searches where the customer did not appear. |
+| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by Tippel, recommends products. |
+| gapCoverage | 0.10 | 0 | 0 | 0 of its 7 appearances (0 %) were in searches where the customer did not appear. |
 
 **Reasons**
 
+- It was there on 7 of 8 dates from 2026-05-01 to 2026-11-01, steady.
 - It already writes about the customer.
-- When it appears it ranks 5 on average and reached rank 3.
-- In 2 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-- It is run by Faheem Iqbal and recommends products.
+- When it appears it ranks 4.3 on average and reached rank 1.
+- It is run by Tippel and recommends products.
 
-**Offer:** silver, 20%. Silver at 20 %: a score of 51 shows solid but not top presence, mainly because it writes about the category, it ranks near the top when it appears and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
+**Offer:** silver, 20%. Silver at 20 %: a score of 54 shows solid but not top presence, mainly because it has appeared steadily over time, it writes about the category and it ranks near the top when it appears. The partner discloses the commission to its readers.
 
 **Partner signals**
 
-- Owner: Faheem Iqbal
-- Contact: https://stackmatchup.com/contact/
+- Owner: Tippel
+- Contact: info@tippel.ai, https://softwarecrit.com/contact
 - Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: StackMatchup is run by founder and editor Faheem Iqbal and publishes head-to-head software comparisons with verdicts (including Plausible vs Fathom), but its About page says it currently has no affiliate relationships and plans to earn from AdSense, promising to disclose any affiliate ties if that changes.
+- Note: Software Crit is a review site run by Tippel (founder Lukas Friedrich) that states it does not currently use affiliate links, and Tippel builds AI solutions that do not compete with web analytics.
 
-**Evidence** (2 of 2)
+**Evidence** (3 of 7)
 
-- "Plausible vs Fathom Analytics" on 2026-09-01: rank 3, https://stackmatchup.com/plausible-vs-fathom
-- "Plausible vs Fathom Analytics" on 2026-10-01: rank 7, https://stackmatchup.com/plausible-vs-fathom
+- "Plausible Analytics review" on 2026-05-01: rank 1, https://softwarecrit.com/review-plausible
+- "Plausible Analytics review" on 2026-06-01: rank 5, https://softwarecrit.com/review-plausible
+- "Plausible Analytics review" on 2026-07-01: rank 5, https://softwarecrit.com/review-plausible
 
-### 9. rhomelab.com (score 50)
+### 9. wz-it.com (score 54)
 
-- Class: independent. A third-party homelab blog comparing self-hosted analytics tools.
+- Class: independent. Independent blog comparing self-hosted analytics tools, including Plausible.
 - Kind: blog
-- Metrics: 2 appearances, reach 6% (1 of 16 queries), avg rank 2.5 (best 2), persistence 25%, trend new, gap coverage 100% (2 searches without an owned page)
+- Metrics: 4 appearances, reach 6% (1 of 16 queries), avg rank 5.8 (best 3), persistence 50%, trend rising, gap coverage 100% (4 searches without an owned page)
 
 | Factor | Weight | Value | Points | Explanation |
 | --- | --- | --- | --- | --- |
 | reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 0.85 | 17 | Average rank 2.5 when it appeared, best rank 2. |
-| persistence | 0.20 | 0.20 | 4 | Seen on 2 of 8 dates, new in recent dates. |
+| position | 0.20 | 0.53 | 10.6 | Average rank 5.8 when it appeared, best rank 3. |
+| persistence | 0.20 | 0.50 | 10 | Seen on 4 of 8 dates, rising. |
 | relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Umami and Matomo. |
-| partnerFit | 0.10 | 0.25 | 2.5 | Partner fit 0.25: no identifiable owner, recommends products. |
-| gapCoverage | 0.10 | 1 | 10 | 2 of its 2 appearances (100 %) were in searches where the customer did not appear. |
+| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by WZ-IT, recommends products. |
+| gapCoverage | 0.10 | 1 | 10 | 4 of its 4 appearances (100 %) were in searches where the customer did not appear. |
 
 **Reasons**
 
-- When it appears it ranks 2.5 on average and reached rank 2.
 - It already writes about the customer and about Umami and Matomo.
-- In 2 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-- It was there on 2 of 8 dates from 2026-11-01 to 2026-12-01, new in recent dates.
+- When it appears it ranks 5.8 on average and reached rank 3.
+- It was there on 4 of 8 dates from 2026-09-01 to 2026-12-01, rising.
+- In 4 of its 4 appearances the customer was missing, so it reaches buyers the customer does not.
 
-**Offer:** silver, 20%. Silver at 20 %: a score of 50 shows solid but not top presence, mainly because it ranks near the top when it appears, it writes about the category and it reaches buyers in searches where the customer is missing. The partner discloses the commission to its readers.
+**Offer:** silver, 20%. Silver at 20 %: a score of 54 shows solid but not top presence, mainly because it writes about the category, it ranks near the top when it appears and it has appeared steadily over time. The partner discloses the commission to its readers.
 
 **Partner signals**
 
-- Owner: not identifiable
+- Owner: WZ-IT
+- Contact: https://cal.eu/team/wz-it/free-initial-consultation
+- Recommends products: yes; affiliate links: no; discloses affiliation: no
+- Note: WZ-IT (author Timo Wevelsiep) publishes a comparison of Plausible, Umami and Matomo and sells managed hosting and setup services around them, but does not make a competing analytics product, and the pages show no affiliate links or commission disclosures (the email address in the text is obfuscated).
+
+**Evidence** (3 of 4)
+
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-09-01: rank 3, https://wz-it.com/en/blog/plausible-umami-matomo-comparison
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-10-01: rank 8, https://wz-it.com/en/blog/plausible-umami-matomo-comparison
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-11-01: rank 3, https://wz-it.com/en/blog/plausible-umami-matomo-comparison
+
+### 10. selfhostsetup.com (score 53)
+
+- Class: independent. Independent comparison article of self-hosted analytics tools.
+- Kind: comparison-site
+- Metrics: 4 appearances, reach 6% (1 of 16 queries), avg rank 5.3 (best 2), persistence 50%, trend rising, gap coverage 100% (4 searches without an owned page)
+
+| Factor | Weight | Value | Points | Explanation |
+| --- | --- | --- | --- | --- |
+| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
+| position | 0.20 | 0.57 | 11.4 | Average rank 5.3 when it appeared, best rank 2. |
+| persistence | 0.20 | 0.50 | 10 | Seen on 4 of 8 dates, rising. |
+| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Matomo and Umami. |
+| partnerFit | 0.10 | 0.50 | 5 | Partner fit 0.5: run by Self Host Setup, recommends products. |
+| gapCoverage | 0.10 | 1 | 10 | 4 of its 4 appearances (100 %) were in searches where the customer did not appear. |
+
+**Reasons**
+
+- It already writes about the customer and about Matomo and Umami.
+- When it appears it ranks 5.3 on average and reached rank 2.
+- It was there on 4 of 8 dates from 2026-08-01 to 2026-11-01, rising.
+- In 4 of its 4 appearances the customer was missing, so it reaches buyers the customer does not.
+
+**Offer:** silver, 20%. Silver at 20 %: a score of 53 shows solid but not top presence, mainly because it writes about the category, it ranks near the top when it appears and it has appeared steadily over time. The partner discloses the commission to its readers.
+
+**Partner signals**
+
+- Owner: Self Host Setup
 - Contact: none found
 - Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: The page compares Plausible, Umami and Matomo for self-hosting, so it recommends products. The text shows no named owner, contact details, affiliate links or commission disclosure, though it mentions running rhomelab.com and a 'Proxmox Starter Kit storefront'.
+- Note: The site publishes self-hosting tutorials and compares Plausible, Umami and Matomo, but the text shows no affiliate links, no commission disclosure, no contact details and no product of its own; the only name given is the brand 'Self Host Setup'.
 
-**Evidence** (2 of 2)
+**Evidence** (3 of 4)
 
-- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-11-01: rank 2, https://rhomelab.com/self-hosted/self-hosted-analytics-plausible-vs-umami-vs-matomo
-- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-12-01: rank 3, https://rhomelab.com/self-hosted/self-hosted-analytics-plausible-vs-umami-vs-matomo
-
-### 10. itechguides.com (score 49)
-
-- Class: independent. A third-party editorial review of Plausible with pros, cons and pricing.
-- Kind: review-site
-- Metrics: 2 appearances, reach 6% (1 of 16 queries), avg rank 3 (best 2), persistence 25%, trend new, gap coverage 50% (1 searches without an owned page)
-
-| Factor | Weight | Value | Points | Explanation |
-| --- | --- | --- | --- | --- |
-| reach | 0.25 | 0.06 | 1.6 | Appeared in 1 of 16 queries (6 %). |
-| position | 0.20 | 0.80 | 16 | Average rank 3 when it appeared, best rank 2. |
-| persistence | 0.20 | 0.20 | 4 | Seen on 2 of 8 dates, new in recent dates. |
-| relevance | 0.15 | 1 | 15 | Category relevance 0.9; already mentions the customer; mentions Google Analytics. |
-| partnerFit | 0.10 | 0.70 | 7 | Partner fit 0.7: run by InfoPress Media, recommends products. |
-| gapCoverage | 0.10 | 0.50 | 5 | 1 of its 2 appearances (50 %) were in searches where the customer did not appear. |
-
-**Reasons**
-
-- When it appears it ranks 3 on average and reached rank 2.
-- It already writes about the customer and about Google Analytics.
-- It is run by InfoPress Media and recommends products.
-- In 1 of its 2 appearances the customer was missing, so it reaches buyers the customer does not.
-
-**Offer:** bronze, 12%. Bronze at 12 %: a score of 49 is enough to test a partnership at a lower rate, mainly because it ranks near the top when it appears, it writes about the category and it looks like a realistic affiliate. The partner discloses the commission to its readers.
-
-**Partner signals**
-
-- Owner: InfoPress Media
-- Contact: hello@itechguides.com, https://itechguides.com/contact
-- Recommends products: yes; affiliate links: no; discloses affiliation: no
-- Note: iTechGuides is a software directory that scores and ranks tools (including Plausible Analytics at 8.3/10) and says its founder Victor Ashiedu runs publisher InfoPress Media. Its outbound 'Visit' links go through /go/ redirects, but the text never calls them affiliate links or mentions commissions. It sells paid listings, top spots and paid editorial reviews to vendors.
-
-**Evidence** (2 of 2)
-
-- "Plausible Analytics review" on 2026-10-01: rank 2, https://itechguides.com/best/web-analytics-tools/plausible-analytics
-- "Plausible Analytics review" on 2026-12-01: rank 4, https://itechguides.com/products/plausible-analytics/review
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-08-01: rank 2, https://selfhostsetup.com/posts/self-hosted-analytics-comparison
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-09-01: rank 7, https://selfhostsetup.com/posts/self-hosted-analytics-comparison
+- "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." on 2026-10-01: rank 6, https://selfhostsetup.com/posts/self-hosted-analytics-comparison
 
 ## Owned advice
 
 - **Missing page**: Missing from 1 of 16 searches that name Plausible Analytics; agents read analytics-alternative.com (1 search), analytics-alternatives.com (1), gaxonline.com (1) instead. Make sure a page on your own domain answers these exact questions about Plausible Analytics (features, pricing, comparisons) with the product name in its title and first paragraph, so agents asking about you read you.
   - "Plausible Analytics review" (2026-12-01): top result analytics-alternative.com
-- **Missing page**: Nearly invisible on comparison searches: your pages appeared in only 1 of 24, while competitors and other out-of-reach sources did: simpleanalytics.com (7 searches), posthog.com (4), valebyte.com (3). Publish honest comparison pages (Plausible Analytics vs each main competitor) with a feature and price table agents can read.
+- **Missing page**: Nearly invisible on comparison searches: your pages appeared in only 1 of 24, while competitors and other out-of-reach sources did: simpleanalytics.com (7 searches), humblytics.com (5), justanalytics.app (4). Publish honest comparison pages (Plausible Analytics vs each main competitor) with a feature and price table agents can read.
   - "Plausible vs Fathom Analytics" (2026-05-01)
   - "Compare Plausible, Umami and Matomo for a self-hosted setup on a small VPS: features, resource use and maintenance." (2026-05-01)
   - "Simple Analytics vs Fathom vs Plausible pricing" (2026-05-01)
@@ -410,5 +419,4 @@ Weights: reach 0.25, position 0.20, persistence 0.20, relevance 0.15, partnerFit
 
 ## Ranking notes
 
-- 125 sources could not be classified by the model and got a cautious default.
-- Pages were read for the top 20 of 208 independent sources; the others use an assumed partner fit of 0.3.
+- Pages were read for the top 20 of 149 independent sources; the others use an assumed partner fit of 0.3.
