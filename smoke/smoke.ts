@@ -47,6 +47,10 @@ try {
       const independents = a.ranking?.sources.filter((s) => s.class === 'independent') ?? [];
       independents.length ? pass(`${independents.length} independent sources ranked`) : fail('no independent sources');
       independents.some((s) => s.offer && s.reasons.length) ? pass('offers with reasons present') : fail('no offer with reasons');
+      const o = a.opportunity;
+      o && o.results.total > 0
+        ? pass(`headline numbers: found in ${Math.round(o.found.nowShare * 100)} % of searches, up to ${Math.round(o.found.withAffiliatesShare * 100)} % with ${o.found.affiliates} affiliates`)
+        : fail('no opportunity numbers on the analysis');
     }
   }
 } catch (e) {
