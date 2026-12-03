@@ -16,8 +16,23 @@ const FACTOR_COLORS = {
   sales: '#c2352b',
 };
 const FACTOR_LABELS = { reach: 'Reach', position: 'Position', persistence: 'Persistence', relevance: 'Relevance', partnerFit: 'Partner fit', sales: 'Sales' };
-const factorLabel = (f) => FACTOR_LABELS[f] || f;
-const factorColor = (f) => FACTOR_COLORS[f] || '#9aa1ab';
+const EXTRA_COLORS = ['#d6336c', '#5c940d', '#1971c2', '#e8590c', '#6741d9', '#0b7285', '#a61e4d', '#868e96'];
+const extraColors = new Map();
+const humanize = (f) => {
+  const t = String(f ?? '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return t ? t[0].toUpperCase() + t.slice(1) : '–';
+};
+const factorLabel = (f) => FACTOR_LABELS[f] || humanize(f);
+const factorColor = (f) => {
+  if (FACTOR_COLORS[f]) return FACTOR_COLORS[f];
+  if (!extraColors.has(f)) extraColors.set(f, EXTRA_COLORS[extraColors.size % EXTRA_COLORS.length]);
+  return extraColors.get(f);
+};
+const PAGE = 25;
 const kindLabel = (k) => String(k || 'other').replace(/-/g, ' ');
 
 function trendBadge(t) {
@@ -52,7 +67,7 @@ function breakdownBlock(s) {
           h(
             'tr',
             {},
-            h('td', {}, h('span', { class: 'sources-dot', style: `background:${factorColor(f.factor)}` }), factorLabel(f.factor)),
+            h('td', { class: 'nowrap' }, h('span', { class: 'sources-dot', style: `background:${factorColor(f.factor)}` }), factorLabel(f.factor)),
             h('td', { class: 'num' }, pct(f.weight)),
             h('td', { class: 'num' }, num(f.value, 2)),
             h('td', { class: 'num' }, h('strong', {}, num(f.points, 1))),
@@ -96,7 +111,7 @@ function partnerBlock(s) {
     { class: 'sources-block' },
     h('h3', {}, 'Partner signals'),
     p ? null : h('p', { class: 'muted small' }, 'No page fetch result for this source.'),
-    h('dl', { class: 'sources-dl' }, items.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    h('dl', { class: 'sources-dl' }, items.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     p?.note ? h('p', { class: 'small muted' }, p.note) : null,
   );
 }
@@ -191,12 +206,14 @@ export function render(root, ctx) {
   root.replaceChildren();
   const ranking = a?.ranking;
   if (!a || !ranking) return;
-  const ui = (ctx.ui.sources ||= { tab: 'independent', open: new Set() });
+  const ui = (ctx.ui.sources ||= { tab: 'independent', open: new Set(), shown: {} });
   const all = ranking.sources || [];
   const counts = Object.fromEntries(TABS.map(([k]) => [k, all.filter((s) => s.class === k).length]));
-  const list = all
+  const full = all
     .filter((s) => s.class === ui.tab)
     .sort((x, y) => (ui.tab === 'independent' ? y.score - x.score : y.metrics.appearances - x.metrics.appearances));
+  const limit = ui.shown[ui.tab] || PAGE;
+  const list = full.slice(0, limit);
   const searches = a.simulation?.stats?.done ?? null;
 
   const tabs = h(
@@ -272,11 +289,12 @@ export function render(root, ctx) {
         showSelect ? h('td', { class: 'sources-check' }, cb) : null,
       ),
     );
-    if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: showSelect ? 9 : 7 }, detail(s))));
+    if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: showSelect ? 9 : 6 }, detail(s))));
   });
 
+  const more = full.length - list.length;
   root.append(
-    h('p', { class: 'small muted' }, `${tabHint}. Click a row for the evidence.`),
+    h('p', { class: 'small muted' }, `${tabHint}. Click a row for the evidence.${more > 0 ? ` Showing ${list.length} of ${full.length}.` : ''}`),
     h(
       'table',
       { class: 'sources-table' },
@@ -300,4 +318,14 @@ export function render(root, ctx) {
       h('tbody', {}, body),
     ),
   );
+  if (more > 0) {
+    root.append(
+      h(
+        'p',
+        {},
+        h('button', { class: 'btn', onclick: () => ((ui.shown[ui.tab] = limit + PAGE), ctx.rerender()) }, `Show ${Math.min(PAGE, more)} more`),
+        h('span', { class: 'muted small' }, ` ${more} not shown`),
+      ),
+    );
+  }
 }

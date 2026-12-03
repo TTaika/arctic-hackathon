@@ -4,6 +4,12 @@ import { h, esc, sectionHead, empty, pct, num, month } from '../ui.js';
 
 const CLASS_LABEL = { owned: 'Owned by you', independent: 'Independent', 'out-of-reach': 'Out of reach' };
 
+function axisLabel(d, i, all) {
+  const mon = new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' });
+  const yr = d.slice(0, 4);
+  return i === 0 || mon === 'Jan' || all[i - 1].asOf.slice(0, 4) !== yr ? `${mon} ${yr}` : mon;
+}
+
 function stat(label, value, note) {
   return h('div', { class: 'stat' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value' }, value), note ? h('div', { class: 'stat-note' }, note) : null);
 }
@@ -26,7 +32,7 @@ function dateChart(byDate) {
       `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - padB - top).toFixed(1)}" rx="2" fill="var(--owned)"><title>${esc(d.asOf)}: ${pct(d.ownedShare)}</title></rect>`,
     );
     if (n <= 14 || i % Math.ceil(n / 12) === 0 || i === n - 1) {
-      parts.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#5d6470">${esc(month(d.asOf))}</text>`);
+      parts.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#5d6470">${esc(axisLabel(d.asOf, i, byDate))}</text>`);
     }
   });
   return h('div', { class: 'visibility-chart', html: `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Share of searches with one of your pages, by date">${parts.join('')}</svg>` });

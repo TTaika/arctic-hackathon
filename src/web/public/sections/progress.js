@@ -48,7 +48,7 @@ export function render(root, ctx) {
           ),
         ),
       ),
-      a.status === 'queued' ? h('p', { class: 'muted' }, 'Queued, waiting to start.') : null,
+      ...(a.status === 'queued' ? [h('p', { class: 'muted' }, 'Queued, waiting to start.')] : []),
       h('div', { class: 'bar progress-bar' }, h('span', { style: `width:${(ratio * 100).toFixed(1)}%` })),
       h('div', { class: 'small muted' }, p.total > 0 ? `${p.done} of ${p.total}` : 'Starting', p.label ? ` · ${p.label}` : ''),
     );
@@ -73,9 +73,9 @@ export function render(root, ctx) {
       s.empty ? badge(`${s.empty} empty`, 'warn') : null,
       ...methods.map(([m, n]) => badge(`${n} × ${m}`, m)),
     ),
-    methods.length
-      ? h('div', { class: 'progress-methods small muted' }, methods.map(([m]) => h('p', {}, h('strong', {}, `${m}: `), METHOD_TEXT[m] || '')))
-      : null,
-    notes.length ? h('div', { class: 'progress-notes' }, notes.map((n) => h('p', { class: 'note' }, n))) : null,
+    ...(methods.length
+      ? [h('div', { class: 'progress-methods small muted' }, methods.map(([m]) => h('p', {}, h('strong', {}, `${m}: `), METHOD_TEXT[m] || '')))]
+      : []),
+    ...(notes.length ? [h('div', { class: 'progress-notes' }, notes.map((n) => h('p', { class: 'note' }, n)))] : []),
   );
 }
