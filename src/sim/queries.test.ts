@@ -166,6 +166,27 @@ describe('planFocus', () => {
     expect(plan.topics['GDPR compliance']).toBeGreaterThan(plan.topics.pricing);
     expect(plan.intents.alternative).toBeGreaterThan(plan.intents.need);
   });
+
+  it('caps brand at the naming cap even when the focus boosts it, and gives the overflow away', () => {
+    const plain = planFocus(24);
+    const plan = planFocus(24, focus({}, { brand: 2.2, comparison: 1.6 }));
+    expect(plan.intents.brand).toBeLessThanOrEqual(4);
+    expect(plan.intents.brand).toBe(maxNaming(24));
+    expect(plan.intents.comparison).toBeGreaterThan(plain.intents.comparison);
+    expect(plan.intents.comparison).toBeGreaterThan(plan.intents.need);
+    for (const i of INTENTS) expect(plan.intents[i]).toBeGreaterThan(0);
+    expect(Object.values(plan.intents).reduce((a, b) => a + b, 0)).toBe(24);
+    expect(plan.exploration).toBeGreaterThanOrEqual(24 * 0.3);
+  });
+});
+
+describe('selectQueries brand cap', () => {
+  it('counts brand-intent queries against the cap even when they misspell the name', () => {
+    const brand = Array.from({ length: 11 }, (_, i) => raw(`plausable analytics review ${i}`, 'brand'));
+    const out = selectQueries([...brand, ...rawSet(4)], profile, 24, { brand: 12 });
+    expect(out.filter((q) => q.intent === 'brand').length).toBeLessThanOrEqual(maxNaming(24));
+    expect(new Set(out.map((q) => q.intent))).toEqual(new Set(INTENTS));
+  });
 });
 
 describe('generateQueries', () => {
