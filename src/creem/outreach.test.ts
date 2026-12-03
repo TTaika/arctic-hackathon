@@ -4,7 +4,8 @@ import type { ProductProfile, RankedSource } from '../../shared/types.ts';
 const m = vi.hoisted(() => ({ askJson: vi.fn(), llmConfigured: vi.fn() }));
 vi.mock('../../shared/llm.ts', () => ({ askJson: m.askJson, llmConfigured: m.llmConfigured }));
 
-const { DISCLOSURE, MAX_WORDS, buildPrompt, draftOutreach, finalizeBody, wordCount } = await import('./outreach.ts');
+const { DISCLOSURE, MAX_INTRO_WORDS, MAX_WORDS, buildPrompt, draftOutreach, finalizeBody, introSentence, wordCount } =
+  await import('./outreach.ts');
 
 const profile: ProductProfile = {
   name: 'Tallyfox',
@@ -148,6 +149,56 @@ describe('draftOutreach template (no key)', () => {
     const o = await draftOutreach(profile, source({ evidence: [], reasons: [] }));
     expect(o.body).toContain('indiestack.blog came up');
     expect(o.body).toContain(DISCLOSURE);
+  });
+});
+
+describe('introSentence', () => {
+  const verda = {
+    name: 'Verda',
+    oneLiner:
+      'Verda is a European full-stack AI cloud that rents GPU instances, clusters and serverless inference to AI teams. It runs on renewable energy.',
+  };
+
+  it('names the product once when the one-liner starts with "<Name> is"', () => {
+    const s = introSentence(verda);
+    expect(s).toMatch(/^I work on Verda, a European full-stack AI cloud/);
+    expect(s.match(/Verda/g)).toHaveLength(1);
+    expect(wordCount(s)).toBeLessThanOrEqual(MAX_INTRO_WORDS);
+    expect(s).toMatch(/[a-z]\.$/);
+    expect(s).not.toContain('renewable');
+  });
+
+  it('keeps a one-liner that does not repeat the name', () => {
+    expect(introSentence(profile)).toBe('I work on Tallyfox, privacy-friendly web analytics for small teams.');
+  });
+
+  it('turns "<Name> <verb>" into a which-clause', () => {
+    expect(introSentence({ name: 'Verda', oneLiner: 'Verda rents GPU instances.' })).toBe(
+      'I work on Verda, which rents GPU instances.',
+    );
+  });
+
+  it('cuts a long one-liner at a clause boundary within the limit', () => {
+    const s = introSentence({ name: 'Verda', oneLiner: `Verda is a cloud ${'with very many words '.repeat(10)}` });
+    expect(wordCount(s)).toBeLessThanOrEqual(MAX_INTRO_WORDS);
+    expect(s).not.toMatch(/\b(with|a|the)\.$/);
+  });
+
+  it('falls back to the name alone without a one-liner', () => {
+    expect(introSentence({ name: 'Verda', oneLiner: '' })).toBe('I work on Verda.');
+  });
+
+  it('is what the template opens with', async () => {
+    m.llmConfigured.mockReturnValue(false);
+    const o = await draftOutreach({ ...profile, ...verda }, source());
+    expect(o.body).toContain(introSentence(verda));
+    expect(o.body).not.toContain('Verda, Verda');
+  });
+
+  it('goes into the LLM prompt with the once-only rule', () => {
+    const p = buildPrompt({ ...profile, ...verda }, source());
+    expect(p).toContain(introSentence(verda));
+    expect(p).toMatch(/Introduce the product once/);
   });
 });
 
