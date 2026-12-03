@@ -465,6 +465,65 @@ export interface AnalysisOptions {
   maxResults?: number;
 }
 
+/**
+ * v8. The headline numbers of an analysis: what agents read, and how many more searches and
+ * purchases the proposed affiliates could put the product in front of. Counted from the stored
+ * searches, decisions and ranking. The "with affiliates" numbers are upper bounds, not forecasts:
+ * they assume every proposed affiliate covers the product on the pages agents already read.
+ */
+export interface Opportunity {
+  /** Every result slot of every search, by who controls the page. The three shares sum to 1. */
+  results: {
+    total: number;
+    owned: number;
+    independent: number;
+    outOfReach: number;
+    ownedShare: number;
+    independentShare: number;
+    outOfReachShare: number;
+  };
+  /** Searches (query x date) in which the agent could meet the product. */
+  found: {
+    searches: number;
+    /** Searches with one of the customer's own pages in the results. */
+    now: number;
+    nowShare: number;
+    /** Sources with an offer. */
+    affiliates: number;
+    /** Searches with an own page or a page of a source with an offer. */
+    withAffiliates: number;
+    withAffiliatesShare: number;
+    /** Searches with an own page or a page of any independent source: the ceiling. */
+    withAllIndependent: number;
+    withAllIndependentShare: number;
+  };
+  /** Simulated purchases on searches that do not name the product. Absent without decisions. */
+  bought?: {
+    total: number;
+    /** Purchases in which the agent chose the customer's product. */
+    now: number;
+    nowShare: number;
+    /** Purchases in which the agent never weighed the customer's product: it did not find it. */
+    notConsidered: number;
+    notConsideredShare: number;
+    /** Purchases the customer lost in which the agent read a page of a source with an offer. */
+    reachable: number;
+    reachableShare: number;
+  };
+  /** Sources with an offer, best score first. */
+  best: {
+    domain: string;
+    tier: OfferTier;
+    commissionPct: number;
+    score: number;
+    /** Searches in which the source appeared. */
+    searches: number;
+    /** Of those, searches without any own page: the reach this source alone would add. */
+    addedSearches: number;
+    addedShare: number;
+  }[];
+}
+
 export interface Analysis {
   id: string;
   createdAt: string;
@@ -488,6 +547,8 @@ export interface Analysis {
   watch?: Watch;
   /** v7. How this analysis got its invitations and sales. 'demo' = test data made by the app. */
   affiliateMode?: DataSource;
+  /** v8. Added by GET /api/analyses/:id once the ranking exists. Not stored. */
+  opportunity?: Opportunity;
 }
 
 export interface AnalysisSummary {

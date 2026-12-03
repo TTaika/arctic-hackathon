@@ -11,6 +11,7 @@ import { demoInvites, demoSales } from '../shared/demo-affiliates.ts';
 import { env } from '../shared/env.ts';
 import { timeMachineStatus } from '../shared/keenable.ts';
 import { llmConfigured } from '../shared/llm.ts';
+import { computeOpportunity } from '../shared/opportunity.ts';
 import type { Analysis, AnalysisOptions, AnalysisSummary, Focus, InviteRequest, ProductInput, Watch } from '../shared/types.ts';
 import * as creem from './creem/index.ts';
 import * as rank from './rank/index.ts';
@@ -179,7 +180,10 @@ app.post('/api/analyses', async (c) => {
 
 app.get('/api/analyses/:id', (c) => {
   const a = analyses.get(c.req.param('id'));
-  return a ? c.json(a) : c.json({ error: 'not found' }, 404);
+  if (!a) return c.json({ error: 'not found' }, 404);
+  // v8: the headline numbers are counted on each request, so stored analyses get them too.
+  if (a.simulation && a.ranking) return c.json({ ...a, opportunity: computeOpportunity(a.simulation, a.ranking) });
+  return c.json(a);
 });
 
 // Sends CREEM affiliate invitations for the chosen sources. Mail goes to INVITE_INBOX aliases.

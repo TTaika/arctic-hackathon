@@ -1,6 +1,6 @@
 # Contract
 
-Version: v7
+Version: v8
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -42,7 +42,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 | `GET /api/health` | | `{ ok, keenable: {key, timeMachine}, llm, creem: CreemStatus, inviteInbox, affiliateMode }` |
 | `GET /api/analyses` | | `AnalysisSummary[]`, newest first |
 | `POST /api/analyses` | `{ product: ProductInput, options?: AnalysisOptions }` | `201 { id }`. The run continues in the background. |
-| `GET /api/analyses/:id` | | `Analysis`. Poll it once a second while `status` is not `done` or `error`. |
+| `GET /api/analyses/:id` | | `Analysis`. Poll it once a second while `status` is not `done` or `error`. Once a ranking exists it carries `opportunity` (v8), computed on each request. |
 | `POST /api/analyses/:id/invites` | `{ domains: string[] }` | `InviteResult[]`. In demo mode (default) nothing is sent: the records are test data with `source: 'demo'`. With `AFFILIATE_MODE=creem` it sends CREEM invitations to aliases of `INVITE_INBOX`. |
 | `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. In demo mode the sales are test data made by the app (`source: 'demo'`, `testData: true`); otherwise read from CREEM. Then re-ranks with sales and computes the focus. |
 | `POST /api/analyses/:id/decide` | | `{ ok, decisions }`. Adds simulated purchases to a stored simulation, then ranks again. A new analysis does this by itself. |
@@ -65,6 +65,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v8: headline numbers. New type `Opportunity`; `GET /api/analyses/:id` adds `opportunity` (result shares by class, searches found now and with the proposed affiliates, purchases won and reachable, best affiliates with the reach each adds) when a ranking exists. Computed by `shared/opportunity.ts`, not stored. Additions only.
 - v7: demo affiliate mode. New type `DataSource`; `InviteResult.source`, `AffiliateSales.source`, `Analysis.affiliateMode`, `affiliateMode` in health. `invites` and `sync-sales` return labelled test data unless `AFFILIATE_MODE=creem`.
 - v6: simulated purchases are live: every new analysis fills `simulation.decisions`, `metrics.citedIn`, `visibility.purchases` and the `influence` factor. New endpoint `POST /api/analyses/:id/decide` for stored analyses.
 - v5: `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout` are live. New endpoint `POST /api/analyses/:id/rerank`.
