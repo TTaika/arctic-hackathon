@@ -64,12 +64,46 @@ export function planFocus(count: number, focus?: Focus): FocusPlan {
     const extra = apportion(focused, boostedIntents);
     intents = Object.fromEntries(INTENTS.map((i) => [i, base[i] + (extra[i] ?? 0)])) as Record<QueryIntent, number>;
   }
+  intents = capBrand(intents, n, focus?.intents ?? {});
 
   const topics = boostedTopics.length ? apportion(focused, boostedTopics) : {};
   const topicSum = Object.values(topics).reduce((a, b) => a + b, 0);
 
   const anyFocus = boostedIntents.length > 0 || boostedTopics.length > 0;
   return { count: n, exploration: anyFocus ? exploration : n, intents, topics, freeTopics: n - topicSum };
+}
+
+/**
+ * Brand queries name the product, so they may never exceed the naming cap, focus or not.
+ * The overflow goes to the other intents by their focus weight (1 when not boosted).
+ * Then every intent gets at least one query when count allows, taken from the largest.
+ */
+function capBrand(
+  intents: Record<QueryIntent, number>,
+  n: number,
+  weights: Partial<Record<QueryIntent, number>>,
+): Record<QueryIntent, number> {
+  const out = { ...intents };
+  const cap = Math.min(n, maxNaming(n));
+  const overflow = out.brand - cap;
+  if (overflow > 0) {
+    out.brand = cap;
+    const others = INTENTS.filter((i) => i !== 'brand').map((i) => {
+      const w = weights[i];
+      return [i, Number.isFinite(w) && (w as number) > 1 ? (w as number) : 1] as [QueryIntent, number];
+    });
+    const share = apportion(overflow, others);
+    for (const [i] of others) out[i] += share[i] ?? 0;
+  }
+  if (n >= INTENTS.length) {
+    for (const i of INTENTS) {
+      if (out[i] > 0) continue;
+      const donor = INTENTS.filter((d) => d !== 'brand' || out.brand > 1).reduce((a, b) => (out[b] > out[a] ? b : a));
+      out[donor] -= 1;
+      out[i] = 1;
+    }
+  }
+  return out;
 }
 
 function boosted<K extends string>(weights: Partial<Record<K, number>>): [K, number][] {
@@ -173,10 +207,11 @@ export function selectQueries(
   }
 
   // Naming cap: keep at most maxNaming(count), picking across intents (brand first) before repeats.
+  // Brand-intent queries count too, even when they misspell the name (e.g. "savvy cal").
   const cap = maxNaming(count);
-  const naming = valid.filter((q) => q.namesProduct);
+  const naming = valid.filter((q) => q.namesProduct || q.intent === 'brand');
   const keepNaming = new Set(roundRobin(naming, ['brand', ...INTENTS.filter((i) => i !== 'brand')]).slice(0, cap));
-  const capped = valid.filter((q) => !q.namesProduct || keepNaming.has(q));
+  const capped = valid.filter((q) => !naming.includes(q) || keepNaming.has(q));
 
   // Trim: one per intent first, then fill toward the targets, then the rest in original order.
   const chosen = new Set<(typeof capped)[number]>();
