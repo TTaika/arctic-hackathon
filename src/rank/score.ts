@@ -8,17 +8,27 @@ export type Weights = Record<string, number>;
 
 /**
  * Factor weights without sales. Sum to 1.
- * gapCoverage is our addition to the brief's list: the share of a source's appearances in
- * searches where the customer is invisible. A partner there wins buyers the customer misses.
+ * Reach and persistence dominate: a source that agents read often and steadily is worth more
+ * than one that ranked high once. Position is also damped by the number of sightings.
+ * gapCoverage is our addition to the brief's list: how much of the customer's blind spot (the
+ * searches where no owned page appeared) the source fills. A partner there wins buyers the
+ * customer misses.
  */
 export const DEFAULT_WEIGHTS: Readonly<Weights> = Object.freeze({
   reach: 0.25,
-  position: 0.2,
-  persistence: 0.2,
+  persistence: 0.25,
+  position: 0.15,
   relevance: 0.15,
   partnerFit: 0.1,
   gapCoverage: 0.1,
 });
+
+/**
+ * gapCoverage value = GAP_FILL_SHARE * (gap searches it filled / all gap searches)
+ * + (1 - GAP_FILL_SHARE) * (share of its own appearances that were gaps).
+ * Mostly the blind spot filled, so one sighting in a gap cannot score full points.
+ */
+export const GAP_FILL_SHARE = 0.75;
 
 /** Raw weight of sales before renormalizing: real sales are the strongest evidence we get. */
 export const SALES_WEIGHT = 0.3;
@@ -114,26 +124,14 @@ export function scoreSource(
       value: clamp01(m.reach),
       explanation: `Appeared in ${m.queriesHit} of ${t.queries} queries (${pct(m.reach)}).`,
     },
-    position: {
-      value: clamp01(m.position),
-      explanation:
-        m.appearances > 0
-          ? `Average rank ${fmt1(m.avgRank)} when it appeared, best rank ${m.bestRank}.`
-          : 'Never appeared, so no position.',
-    },
+    position: positionFactor(m.position, m.appearances, m.avgRank, m.bestRank, dateTotal),
     persistence: {
       value: clamp01(m.persistence * TREND_FACTOR[m.trend]),
       explanation: `Seen on ${datesSeen} of ${dateTotal} dates, ${trendWords(m.trend)}.`,
     },
     relevance: relevanceFactor(input),
     partnerFit: partnerFactor(input),
-    gapCoverage: {
-      value: clamp01(input.gapCoverage),
-      explanation:
-        m.appearances > 0
-          ? `${input.gapAppearances} of its ${m.appearances} appearances (${pct(input.gapCoverage)}) were in searches where the customer did not appear.`
-          : 'Never appeared, so it covers no gaps.',
-    },
+    gapCoverage: gapFactor(input),
   };
   if (sales && 'sales' in weights) {
     values.sales = { value: clamp01(sales.value), explanation: salesSentence(sales.evidence) };
@@ -158,6 +156,47 @@ export function scoreSource(
 }
 
 // ---------- factors ----------
+
+/** How many sightings it takes for position to count fully: one per simulated date. */
+export function evidenceDamp(appearances: number, k: number): number {
+  if (k <= 0) return appearances > 0 ? 1 : 0;
+  return Math.min(1, appearances / k);
+}
+
+function positionFactor(
+  position: number,
+  appearances: number,
+  avgRank: number,
+  bestRank: number,
+  k: number,
+): { value: number; explanation: string } {
+  if (appearances <= 0) return { value: 0, explanation: 'Never appeared, so no position.' };
+  const damp = evidenceDamp(appearances, k);
+  const base = `Average rank ${fmt1(avgRank)} when it appeared, best rank ${bestRank}`;
+  if (damp >= 1) return { value: clamp01(position), explanation: `${base}.` };
+  return {
+    value: clamp01(position * damp),
+    explanation: `${base}; only ${appearances} ${plural(appearances, 'sighting', 'sightings')}, so position counts for ${appearances}/${k}.`,
+  };
+}
+
+function gapFactor(input: ScoreInput): { value: number; explanation: string } {
+  const m = input.metrics;
+  const gaps = input.totals.gapSearches;
+  if (m.appearances <= 0) return { value: 0, explanation: 'Never appeared, so it covers no gaps.' };
+  if (gaps <= 0) {
+    return { value: 0, explanation: 'The customer appeared in every search, so there was no blind spot to fill.' };
+  }
+  const fill = clamp01(input.gapAppearances / gaps);
+  const share = clamp01(input.gapCoverage);
+  const value = clamp01(GAP_FILL_SHARE * fill + (1 - GAP_FILL_SHARE) * share);
+  return {
+    value,
+    explanation:
+      `Filled ${input.gapAppearances} of the ${gaps} searches where the customer did not appear (${pct(fill)}); ` +
+      `${input.gapAppearances} of its ${m.appearances} appearances (${pct(share)}) were such searches.`,
+  };
+}
 
 function relevanceFactor(input: ScoreInput): { value: number; explanation: string } {
   const m = input.metrics;
@@ -206,7 +245,10 @@ function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], s
         : undefined,
     position:
       m.appearances > 0
-        ? `When it appears it ranks ${fmt1(m.avgRank)} on average and reached rank ${m.bestRank}.`
+        ? `When it appears it ranks ${fmt1(m.avgRank)} on average and reached rank ${m.bestRank}` +
+          (m.appearances < dateTotal
+            ? `, but it was seen only ${m.appearances} ${plural(m.appearances, 'time', 'times')}.`
+            : '.')
         : undefined,
     persistence:
       datesSeen > 0
@@ -218,7 +260,9 @@ function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], s
     partnerFit: partnerReason(input),
     gapCoverage:
       input.gapAppearances > 0
-        ? `In ${input.gapAppearances} of its ${m.appearances} appearances the customer was missing, so it reaches buyers the customer does not.`
+        ? t.gapSearches > 0
+          ? `It filled ${input.gapAppearances} of the ${t.gapSearches} searches where the customer was missing, so it reaches buyers the customer does not.`
+          : `In ${input.gapAppearances} of its ${m.appearances} appearances the customer was missing, so it reaches buyers the customer does not.`
         : undefined,
     sales: sales
       ? `Through CREEM it brought ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} worth ${money(sales.earningsCents, sales.currency)}${sales.testData ? ' (test data)' : ''}.`
@@ -296,7 +340,8 @@ function buildOffer(kind: SourceKind, score: number, breakdown: ScoreFactor[], s
   const salesNote = sales && sales.conversions > 0
     ? ` Its ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} through CREEM${sales.testData ? ' (test data)' : ''} support the rate.`
     : '';
-  const disclosure = ' The partner discloses the commission to its readers.';
+  // A condition of the offer, not a claim about the site: open affiliation is a ground rule.
+  const disclosure = ' The offer requires the partner to disclose the commission to its readers.';
   return { tier: tier.tier, commissionPct: tier.commissionPct, reasoning: `${lead}${why}${salesNote}${disclosure}` };
 }
 

@@ -129,7 +129,51 @@ describe('scoreSource', () => {
     const by = Object.fromEntries(out.breakdown.map((f) => [f.factor, f.explanation]));
     expect(by.reach).toBe('Appeared in 14 of 24 queries (58 %).');
     expect(by.persistence).toBe('Seen on 7 of 8 dates, steady.');
+    expect(by.gapCoverage).toContain('Filled 10 of the 120 searches where the customer did not appear (8 %)');
     expect(by.gapCoverage).toContain('10 of its 20 appearances');
+  });
+
+  it('gapCoverage measures the blind spot filled, not just the share of its own appearances', () => {
+    const w = weightsFor(false);
+    const gap = (over: Partial<ScoreInput>, m: Partial<SourceMetrics> = {}) =>
+      scoreSource(input(over, m), w).breakdown.find((f) => f.factor === 'gapCoverage')!.value;
+    // One sighting, all of it in a gap: share 100 %, but it fills 1 of 120 gap searches.
+    const oneOff = gap({ gapCoverage: 1, gapAppearances: 1 }, { appearances: 1 });
+    const broad = gap({ gapCoverage: 0.6, gapAppearances: 60 }, { appearances: 100 });
+    expect(oneOff).toBeLessThan(0.3);
+    expect(broad).toBeGreaterThan(oneOff);
+    expect(gap({ totals: { searches: 192, queries: 24, dates: 8, gapSearches: 0 } })).toBe(0);
+  });
+
+  it('damps position by the number of sightings and says so', () => {
+    const out = scoreSource(input({}, { appearances: 1, position: 1, avgRank: 1, bestRank: 1 }), weightsFor(false));
+    const pos = out.breakdown.find((f) => f.factor === 'position')!;
+    expect(pos.value).toBeCloseTo(1 / 8, 3);
+    expect(pos.explanation).toContain('only 1 sighting, so position counts for 1/8');
+    const full = scoreSource(input(), weightsFor(false)).breakdown.find((f) => f.factor === 'position')!;
+    expect(full.value).toBe(0.85);
+  });
+
+  it('a steady 4-query source outranks a one-off rank-1 source', () => {
+    const w = weightsFor(false);
+    const totals = { searches: 128, queries: 16, dates: 8, gapSearches: 35 };
+    const shared = { relevance: 0.85, mentionsCustomer: true, mentionsCompetitors: ['Umami'], partnerFit: 0.5 };
+    const steady = scoreSource(
+      input({ totals, gapCoverage: 12 / 18, gapAppearances: 12 }, {
+        ...shared, appearances: 18, reach: 4 / 16, queriesHit: 4, avgRank: 3.8, bestRank: 1, position: 0.72,
+        persistence: 7 / 8, trend: 'steady', timeline: [0, 3, 3, 2, 3, 2, 3, 2],
+      }),
+      w,
+    );
+    const oneOff = scoreSource(
+      input({ totals, gapCoverage: 1, gapAppearances: 1 }, {
+        ...shared, appearances: 1, reach: 1 / 16, queriesHit: 1, avgRank: 1, bestRank: 1, position: 1,
+        persistence: 1 / 8, trend: 'one-off', timeline: [0, 0, 0, 0, 0, 0, 0, 1], firstSeen: '2026-12-01', lastSeen: '2026-12-01',
+      }),
+      w,
+    );
+    expect(steady.score).toBeGreaterThan(oneOff.score + 15);
+    expect(oneOff.offer).toBeUndefined();
   });
 
   it('uninspected sources get an assumed partner fit', () => {
@@ -204,7 +248,7 @@ describe('offers', () => {
     expect(out.score).toBeGreaterThanOrEqual(70);
     expect(out.offer?.tier).toBe('gold');
     expect(out.offer?.commissionPct).toBe(30);
-    expect(out.offer?.reasoning).toMatch(/disclos/);
+    expect(out.offer?.reasoning).toContain('The offer requires the partner to disclose the commission to its readers.');
     expect(out.offer?.reasoning).not.toMatch(/hide|hidden|conceal|secret/i);
   });
 
