@@ -37,7 +37,6 @@ const realApi = {
   /** @returns {Promise<import('../../../shared/types').Watch>} Creates or refreshes the Keenable monitor (contract v2). */
   watch: (id) => call('POST', `/api/analyses/${encodeURIComponent(id)}/watch`),
   creemStatus: () => call('GET', '/api/creem/status'),
-  testCheckout: (affiliateCode) => call('POST', '/api/creem/test-checkout', { affiliateCode }),
   /** @returns {Promise<import('../../../shared/types').Outreach>} Draft message for one source (contract v3). */
   outreach: (id, domain) => call('POST', `/api/analyses/${encodeURIComponent(id)}/outreach`, { domain }),
   /** @returns {Promise<{checkoutUrl: string, mode: 'test' | 'live'}>} CREEM checkout for our own subscription (contract v3). */

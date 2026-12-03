@@ -70,6 +70,13 @@ const ctx = {
   get previous() {
     return state.previous;
   },
+  /**
+   * 'demo' or 'creem' (contract v7). Demo is the default: invitations and sales are test data made by the app.
+   * From the analysis, else from GET /api/health, else 'demo'.
+   */
+  get affiliateMode() {
+    return state.analysis?.affiliateMode ?? state.ui.health?.data?.affiliateMode ?? 'demo';
+  },
   /** Domains chosen for invitation. Shared by the sources table and the invite section. */
   selected: state.selected,
   ui: state.ui,

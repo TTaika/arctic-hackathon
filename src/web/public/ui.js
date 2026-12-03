@@ -62,3 +62,21 @@ export function toast(text, kind = 'info') {
   document.getElementById('toasts')?.append(el);
   setTimeout(() => el.remove(), 5000);
 }
+
+/** True when a record (InviteResult, AffiliateSales, Focus basis) is app-made demo data (contract v7). */
+export const isDemo = (rec) => rec?.source === 'demo';
+
+/** Label for test data: "Test data" for demo records, "CREEM test data" for CREEM test mode. */
+export const dataBadge = (rec) =>
+  isDemo(rec)
+    ? h('span', { class: 'badge badge-test', title: 'Made by this app to show the loop. CREEM did not report it.' }, 'Test data')
+    : testBadge();
+
+/** The one plain banner shown wherever demo affiliate data appears (contract v7). */
+export const demoBanner = () =>
+  h(
+    'div',
+    { class: 'demo-banner' },
+    h('strong', {}, 'Test data. '),
+    "CREEM's affiliate program runs in live mode only, so no invitation was sent and no sale happened. These numbers were made by this app to show the loop; CREEM did not report them.",
+  );
