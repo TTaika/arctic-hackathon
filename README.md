@@ -29,7 +29,7 @@ me, and what does it read about me?
    towards the searches that end in a purchase.
 
 One search is a weak basis for paying someone a commission, so the analysis is a simulation: many
-phrasings of the same need, replayed on monthly dates over two years with Keenable's Time Machine.
+phrasings of the same need, replayed on monthly dates over one to two years with Keenable's Time Machine.
 A source is ranked on reach, position, persistence (recent months count more), relevance, partner
 fit, how many searches it covers where the company is absent, and its influence on purchases.
 
@@ -73,7 +73,8 @@ npm run check          # types and tests
 npm run smoke          # one small real analysis, end to end
 ```
 
-A full analysis is 576 searches (24 queries on 24 dates) and takes about five minutes.
+The start form runs 24 queries on 12 monthly dates (288 searches). The demo analyses were started
+through the API with 24 dates: 576 searches, about five minutes.
 
 ## How it was built
 
