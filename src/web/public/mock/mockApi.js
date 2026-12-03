@@ -1,6 +1,6 @@
 // Mock API with the same interface as realApi in ../api.js. Variant: '1' (full), 'thin', 'error'.
 // Backed by fixture.js. State lives in memory for the page's lifetime.
-import { PRODUCT, PROFILE, DATES, TODAY, SALES_DOMAINS, buildSimulation, rankSources, makeSales, makeFocus } from './fixture.js';
+import { PRODUCT, PROFILE, DATES, TODAY, buildSimulation, rankSources, makeSales, makeFocus } from './fixture.js';
 
 const RUN_MS = 8000;
 const STAGES = [
@@ -26,12 +26,12 @@ export function createMockApi(variant) {
   const store = new Map();
   let counter = 0;
 
-  function fullAnalysis(id, { round = 1, parentId, withSales = false, createdAt, input = PRODUCT, thinData = thin } = {}) {
+  function fullAnalysis(id, { round = 1, parentId, withSales = false, parentFocus, createdAt, input = PRODUCT, thinData = thin } = {}) {
     const sales = withSales ? makeSales() : undefined;
     const focus = withSales ? makeFocus(round, sales) : undefined;
     const sim = thinData
       ? buildSimulation({ queryCount: 8, sourceDomains: THIN_DOMAINS, density: 0.4, method: 'published-before', seed: 11 })
-      : buildSimulation({ focus: round > 1 ? makeFocus(round, makeSales()) : undefined, seed: round > 1 ? 9 : 7 });
+      : buildSimulation({ focus: round > 1 ? parentFocus || makeFocus(round, makeSales()) : undefined, seed: round > 1 ? 9 : 7 });
     const ranking = rankSources(sim, sales);
     if (thinData) {
       // Some independent sources have no offer: too little evidence to suggest a tier.
@@ -150,17 +150,15 @@ export function createMockApi(variant) {
     const id = `a-mock-${counter}`;
     const input = parent ? clone(parent.input) : PRODUCT;
     const round = rerun ? parent.round + 1 : 1;
-    const fromSales = rerun && Boolean(parent.sales && parent.sales.length);
     const analysis = fullAnalysis(id, {
       round,
-      ...(rerun ? { parentId: parent.id } : {}),
-      withSales: fromSales,
+      ...(rerun ? { parentId: parent.id, parentFocus: parent.focus } : {}),
       input,
       thinData: thin,
       createdAt: new Date().toISOString(),
     });
-    // A rerun without synced sales has no new direction: it still moves, a little.
-    if (rerun && !fromSales) analysis.simulation.notes.push('No sales were synced for the parent round, so this run repeats it with a different sample.');
+    // A rerun without a focus has no new direction: it still moves, a little.
+    if (rerun && !parent.focus) analysis.simulation.notes.push('No sales were synced for the parent round, so this run repeats it with a different sample.');
     analysis.status = 'done';
     store.set(id, { analysis, startedAt: Date.now(), failAt: errorVariant ? 0.45 : 0 });
     return { id };
@@ -222,13 +220,11 @@ export function createMockApi(variant) {
       if (errorVariant) throw new Error('CREEM did not answer (mock error): the sales sync failed. Try again.');
       const rec = lookup(id);
       const a = rec.analysis;
-      const sales = makeSales(SALES_DOMAINS);
-      // Sales come from invited sources: make sure the two affiliates are on the invite list as accepted.
-      for (const s of sales) {
-        const i = a.invites.findIndex((x) => x.domain === s.domain);
-        if (i >= 0) a.invites[i] = { ...a.invites[i], status: 'accepted' };
-        else a.invites.push(acceptedInvite(s.domain));
-      }
+      // Sales come only from sources that were invited.
+      const invited = a.invites.map((i) => i.domain);
+      if (!invited.length) return clone({ invites: a.invites, sales: [], focus: a.focus, ranking: a.ranking });
+      const sales = makeSales(invited);
+      a.invites = a.invites.map((i) => ({ ...i, status: 'accepted' }));
       a.sales = sales;
       a.focus = makeFocus(a.round + 1, sales);
       a.ranking = rankSources(a.simulation, sales);
