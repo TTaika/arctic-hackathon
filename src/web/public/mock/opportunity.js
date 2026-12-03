@@ -92,6 +92,13 @@ export function computeOpportunity(sim, ranking) {
       considered,
       consideredShare: share(considered, ds.length),
       optimal: considered > 0 ? { considered: ds.length, consideredShare: 1, bought: Math.round(ds.length * winRate), boughtShare: winRate } : undefined,
+      // v11: as many more purchases considered as the affiliates add searches, bought at today's rate.
+      withAffiliates: (() => {
+        if (!considered) return undefined;
+        const gain = Math.max(0, out.found.withAffiliatesShare - out.found.nowShare);
+        const cw = Math.min(1, share(considered, ds.length) + gain);
+        return { considered: Math.round(ds.length * cw), consideredShare: cw, bought: Math.round(ds.length * cw * winRate), boughtShare: cw * winRate };
+      })(),
       notConsidered,
       notConsideredShare: share(notConsidered, ds.length),
       reachable,
