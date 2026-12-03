@@ -15,6 +15,7 @@ import * as sources from './sections/sources.js';
 import * as invite from './sections/invite.js';
 import * as sales from './sections/sales.js';
 import * as owned from './sections/owned.js';
+import * as health from './sections/health.js';
 
 const SECTIONS = [
   ['start', start, 'Product'],
@@ -140,6 +141,11 @@ function renderNav() {
 
 function renderAll() {
   renderBanner();
+  try {
+    health.render(document.getElementById('health'), ctx);
+  } catch (e) {
+    console.error('health failed', e);
+  }
   for (const [name, mod] of SECTIONS) {
     const root = document.getElementById(`sec-${name}`);
     try {
