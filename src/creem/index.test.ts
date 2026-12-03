@@ -129,6 +129,17 @@ describe('sendInvites', () => {
     expect(res[0].error).toMatch(/not an alias of INVITE_INBOX/);
   });
 
+  it('explains a 404 (no affiliate program) in plain words', async () => {
+    m.createInvite.mockRejectedValue(
+      httpError(404, 'This store has no affiliate program to invite into. Create a program first.'),
+    );
+    const [res] = await creem.sendInvites([req('a.com', 'team+a-com@x.com')]);
+    expect(res.status).toBe('failed');
+    expect(res.error).toBe(
+      'CREEM has no affiliate program yet. Create one in the CREEM dashboard (Affiliate Hub), then send again.',
+    );
+  });
+
   it('turns other failures into failed items without throwing', async () => {
     m.createInvite.mockRejectedValue(httpError(500, 'boom'));
     const res = await creem.sendInvites([req('a.com', 'team+a-com@x.com')]);

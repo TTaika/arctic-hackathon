@@ -15,6 +15,8 @@ import { isInboxAlias } from './alias.ts';
 export { draftOutreach } from './outreach.ts';
 
 const MODE = 'test' as const;
+const NO_PROGRAM =
+  'CREEM has no affiliate program yet. Create one in the CREEM dashboard (Affiliate Hub), then send again.';
 
 type ProductRequest = Parameters<Creem['products']['create']>[0]['createProductRequestEntity'];
 /** A product we find by external_id, or create from these fields when no active one exists. */
@@ -171,6 +173,8 @@ export const sendInvites: CreemApi['sendInvites'] = async (reqs) => {
         if (httpStatus(e) === 409) {
           return { domain: r.domain, sentTo: r.sendTo, status: 'duplicate', mode: MODE, error: 'already invited' };
         }
+        // CREEM answers 404 to an invite when the store has no affiliate program yet.
+        if (httpStatus(e) === 404) return fail(r.domain, r.sendTo, NO_PROGRAM);
         return fail(r.domain, r.sendTo, message(e));
       }
     }),
