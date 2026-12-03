@@ -1,6 +1,6 @@
 // Section: 6 · Invite. Shows: CREEM invitations.
 // Contract: see the header of ../app.js. Shapes: shared/types.ts.
-import { h, sectionHead, empty, errorBox, badge, testBadge, toast } from '../ui.js';
+import { h, sectionHead, empty, errorBox, badge, dataBadge, isDemo, demoBanner, toast } from '../ui.js';
 
 /** @param {HTMLElement} root @param {any} ctx */
 export function render(root, ctx) {
@@ -12,6 +12,7 @@ export function render(root, ctx) {
   const bySource = new Map(a.ranking.sources.map((s) => [s.domain, s]));
   const selected = [...ctx.selected];
   const invites = a.invites ?? [];
+  const demo = ctx.affiliateMode === 'demo';
 
   async function send() {
     ui.sending = true;
@@ -24,7 +25,7 @@ export function render(root, ctx) {
       ui.sending = false;
       ctx.patchAnalysis({ invites: [...merged.values()] });
       const failed = results.filter((r) => r.status === 'failed').length;
-      toast(`${results.length - failed} invitation(s) sent${failed ? `, ${failed} failed` : ''}.`, failed ? 'error' : 'ok');
+      toast(`${results.length - failed} invitation(s) ${demo ? 'created' : 'sent'}${failed ? `, ${failed} failed` : ''}.`, failed ? 'error' : 'ok');
     } catch (e) {
       ui.sending = false;
       ui.error = e.message;
@@ -79,7 +80,7 @@ export function render(root, ctx) {
   const sendBtn = h(
     'button',
     { class: 'primary', disabled: !selected.length || ui.sending, onclick: send },
-    ui.sending ? 'Sending…' : `Send CREEM invitations${selected.length ? ` (${selected.length})` : ''}`,
+    ui.sending ? (demo ? 'Creating…' : 'Sending…') : `${demo ? 'Create test invitations' : 'Send CREEM invitations'}${selected.length ? ` (${selected.length})` : ''}`,
   );
 
   root.append(
@@ -87,7 +88,10 @@ export function render(root, ctx) {
     h(
       'p',
       { class: 'note invite-note' },
-      'The commission shown is advice only: CREEM sets the real program rate. Partners disclose that they earn commissions. In this demo, invitations go to an inbox of ours, never to the real contacts.',
+      'The commission shown is advice only: CREEM sets the real program rate. Partners disclose that they earn commissions. ' +
+        (demo
+          ? 'In this demo nothing is sent: the invitations are created in the app only, and no real contact is mailed.'
+          : 'In this demo, invitations go to an inbox of ours, never to the real contacts.'),
     ),
   );
 
@@ -147,7 +151,8 @@ export function render(root, ctx) {
 
   if (invites.length) {
     root.append(
-      h('h3', { class: 'invite-sent-title' }, 'Invitations in CREEM'),
+      h('h3', { class: 'invite-sent-title' }, invites.some(isDemo) ? 'Test invitations' : 'Invitations in CREEM'),
+      invites.some(isDemo) ? demoBanner() : null,
       h(
         'div',
         { class: 'invite-list' },
@@ -157,8 +162,8 @@ export function render(root, ctx) {
           return h(
             'div',
             { class: 'card invite-card' },
-            h('div', { class: 'row' }, h('strong', {}, i.domain), badge(i.status, i.status), i.mode === 'test' ? testBadge() : badge('live')),
-            h('div', { class: 'small' }, 'Mailed to: ', h('span', { class: 'mono' }, i.sentTo)),
+            h('div', { class: 'row' }, h('strong', {}, i.domain), badge(i.status, i.status), isDemo(i) || i.mode === 'test' ? dataBadge(i) : badge('live')),
+            !isDemo(i) && i.sentTo ? h('div', { class: 'small' }, 'Mailed to: ', h('span', { class: 'mono' }, i.sentTo)) : null,
             real ? h('div', { class: 'small muted' }, 'Real contact: ', h('span', { class: 'mono' }, real), ' (shown, not mailed)') : null,
             i.error ? h('div', { class: 'invite-error small' }, i.error) : null,
           );
