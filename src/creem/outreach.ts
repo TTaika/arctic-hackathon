@@ -5,6 +5,7 @@ import { askJson, llmConfigured } from '../../shared/llm.ts';
 import type { Outreach, ProductProfile, RankedSource, SourceEvidence } from '../../shared/types.ts';
 
 export const MAX_WORDS = 150;
+export const MAX_INTRO_WORDS = 25;
 
 /** Appended when a draft lacks it. Never removed by trimming. */
 export const DISCLOSURE =
@@ -12,6 +13,7 @@ export const DISCLOSURE =
 
 const RULES = [
   `Under ${MAX_WORDS} words in the body.`,
+  `Introduce the product once, in one grammatical sentence of at most ${MAX_INTRO_WORDS} words. Do not repeat its name in that sentence.`,
   'Plain and specific. No flattery, no hype, no exclamation marks.',
   'Say that the affiliate program runs on CREEM.',
   'Say that the partner must disclose the commission to their readers.',
@@ -72,6 +74,41 @@ export function finalizeBody(body: string): string {
   return `${text}\n\n${DISCLOSURE}`;
 }
 
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * "I work on <name>, <what it is>." in one sentence of at most MAX_INTRO_WORDS words.
+ * Profiles often phrase the one-liner as "<Name> is a ...", which would name the product twice.
+ */
+export function introSentence(profile: Pick<ProductProfile, 'name' | 'oneLiner'>): string {
+  const name = profile.name.trim();
+  const base = `I work on ${name}`;
+  // First sentence only, no trailing punctuation.
+  let what = (profile.oneLiner ?? '').trim().split(/(?<=[.!?])\s+/)[0].replace(/[.!?\s]+$/, '');
+  if (name) {
+    const lead = new RegExp(`^(?:the\\s+)?${escapeRe(name)}(?:'s)?\\b[\\s,:–—-]*`, 'i');
+    if (lead.test(what)) {
+      what = what.replace(lead, '');
+      // "Verda is a cloud" → "a cloud"; "Verda rents GPUs" → "which rents GPUs".
+      if (/^(?:is|are)\s+/i.test(what)) what = what.replace(/^(?:is|are)\s+/i, '');
+      else if (what) what = `which ${what}`;
+    }
+  }
+  if (!what) return `${base}.`;
+  const budget = MAX_INTRO_WORDS - wordCount(base);
+  if (wordCount(what) > budget) {
+    const cut = truncateWords(what, budget).replace(/[.!?]$/, '');
+    // Prefer ending at a clause boundary so the sentence stays grammatical.
+    const clause = cut.search(/,[^,]*$|\s(?:that|which|and|with|for|to)\s[^]*$/);
+    what = (clause > 0 ? cut.slice(0, clause) : cut).replace(/[,;:\s]+$/, '');
+    // Never end on a dangling article or preposition.
+    what = what.replace(/\s+(?:a|an|the|of|for|to|and|with|in|on)$/i, '');
+  }
+  return `${base}, ${what}.`;
+}
+
 function subjectFor(profile: ProductProfile, source: RankedSource): string {
   return `${profile.name} affiliate program: invitation for ${source.domain}`;
 }
@@ -88,7 +125,7 @@ export function templateOutreach(profile: ProductProfile, source: RankedSource):
   const offer = source.offer;
 
   const greeting = owner ? `Hi ${owner},` : 'Hello,';
-  const intro = sentence(`I work on ${profile.name}${profile.oneLiner ? `, ${profile.oneLiner.replace(/[.\s]+$/, '')}` : ''}`);
+  const intro = introSentence(profile);
   const found = picks.length
     ? `${source.domain} came up when we ran buyer searches for ${profile.category}, for example ` +
       picks.map((e) => `"${e.queryText}" (as of ${day(e.asOf)})`).join(' and ') +
@@ -135,6 +172,7 @@ export function buildPrompt(profile: ProductProfile, source: RankedSource): stri
     `- what it is: ${profile.oneLiner}`,
     `- category: ${profile.category}`,
     `- audience: ${profile.audience}`,
+    `- suggested first sentence: ${introSentence(profile)}`,
     '',
     `Recipient site: ${source.domain}`,
     signals?.ownerName ? `Owner name: ${signals.ownerName} (greet them by name)` : 'Owner name: unknown (use a neutral greeting)',
