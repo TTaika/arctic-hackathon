@@ -13,7 +13,8 @@
     "@anthropic-ai/sdk": "latest",
     "@hono/node-server": "latest",
     "creem": "^2.3.0",
-    "hono": "latest"
+    "hono": "latest",
+    "keenable": "^0.5.0"
   },
   "devDependencies": {
     "@types/node": "^22",

@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { cached, limiter } from './cache.ts';
 import { env, requireEnv } from './env.ts';
 
-const limit = limiter(6);
+const limit = limiter(Number(process.env.LLM_CONCURRENCY ?? 12));
 let client: Anthropic | undefined;
 
 export interface AskOptions {
