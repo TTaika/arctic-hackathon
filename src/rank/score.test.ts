@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'vitest';
+import type { AffiliateSales, SourceMetrics } from '../../shared/types.ts';
+import type { ScoreInput } from './internal.ts';
+import { DEFAULT_WEIGHTS, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+function metrics(over: Partial<SourceMetrics> = {}): SourceMetrics {
+  return {
+    appearances: 20,
+    reach: 14 / 24,
+    queriesHit: 14,
+    avgRank: 2.4,
+    bestRank: 1,
+    position: 0.85,
+    persistence: 7 / 8,
+    trend: 'steady',
+    timeline: [3, 2, 3, 0, 3, 3, 3, 3],
+    firstSeen: '2026-05-01',
+    lastSeen: '2026-12-01',
+    relevance: 0.9,
+    mentionsCustomer: false,
+    mentionsCompetitors: ['Rival'],
+    partnerFit: 0.8,
+    partnerSignals: {
+      hasIdentifiableOwner: true,
+      ownerName: 'Jane Doe',
+      recommendsProducts: true,
+      usesAffiliateLinks: true,
+      disclosesAffiliation: true,
+      note: 'Review blog with disclosed affiliate links.',
+    },
+    ...over,
+  };
+}
+
+function input(over: Partial<ScoreInput> = {}, m: Partial<SourceMetrics> = {}): ScoreInput {
+  return {
+    domain: 'janereviews.com',
+    kind: 'blog',
+    metrics: metrics(m),
+    gapCoverage: 0.5,
+    gapAppearances: 10,
+    totals: { searches: 192, queries: 24, dates: 8, gapSearches: 120 },
+    inspected: true,
+    ...over,
+  };
+}
+
+function aff(over: Partial<AffiliateSales> = {}): AffiliateSales {
+  return {
+    affiliateId: 'a1',
+    email: 'inbox+jane@example.com',
+    name: 'Jane',
+    domain: 'janereviews.com',
+    status: 'active',
+    referralCode: 'JANE',
+    referralLink: 'https://example.com/?ref=JANE',
+    clicks: 40,
+    conversions: 3,
+    earningsCents: 4500,
+    currency: 'EUR',
+    commissions: [],
+    testData: true,
+    ...over,
+  };
+}
+
+describe('weights', () => {
+  it('default weights sum to 1 and include gapCoverage', () => {
+    expect(sum(Object.values(DEFAULT_WEIGHTS))).toBeCloseTo(1, 10);
+    expect(DEFAULT_WEIGHTS.gapCoverage).toBeGreaterThan(0);
+  });
+
+  it('weightsFor(false) equals the defaults', () => {
+    expect(weightsFor(false)).toEqual({ ...DEFAULT_WEIGHTS });
+  });
+
+  it('weightsFor(true) adds sales and renormalizes, keeping proportions', () => {
+    const w = weightsFor(true);
+    expect(w.sales).toBeGreaterThan(0);
+    expect(sum(Object.values(w))).toBeCloseTo(1, 10);
+    expect(w.reach / w.position).toBeCloseTo(DEFAULT_WEIGHTS.reach / DEFAULT_WEIGHTS.position, 10);
+    expect(w.reach).toBeLessThan(DEFAULT_WEIGHTS.reach);
+  });
+});
+
+describe('sales', () => {
+  it('salesByDomain sums affiliates per normalized domain and carries testData', () => {
+    const map = salesByDomain([
+      aff(),
+      aff({ affiliateId: 'a2', domain: 'www.JaneReviews.com', conversions: 1, earningsCents: 1500, clicks: 5, testData: false }),
+      aff({ affiliateId: 'a3', domain: undefined }),
+    ]);
+    expect(map.size).toBe(1);
+    const ev = map.get('janereviews.com')!;
+    expect(ev).toEqual({ clicks: 45, conversions: 4, earningsCents: 6000, currency: 'EUR', testData: true });
+  });
+
+  it('salesValue: best earner is 1, conversions beat clicks, nothing is 0', () => {
+    const base = { currency: 'EUR', testData: true };
+    expect(salesValue({ ...base, clicks: 10, conversions: 3, earningsCents: 4500 }, 4500)).toBe(1);
+    const half = salesValue({ ...base, clicks: 10, conversions: 1, earningsCents: 2250 }, 4500);
+    expect(half).toBeGreaterThan(0.3);
+    expect(half).toBeLessThan(1);
+    const clicksOnly = salesValue({ ...base, clicks: 50, conversions: 0, earningsCents: 0 }, 4500);
+    expect(clicksOnly).toBeLessThanOrEqual(0.2);
+    expect(clicksOnly).toBeLessThan(half);
+    expect(salesValue({ ...base, clicks: 0, conversions: 0, earningsCents: 0 }, 4500)).toBe(0);
+  });
+});
+
+describe('scoreSource', () => {
+  it('points add up to the score and each factor is weight * value * 100', () => {
+    const out = scoreSource(input(), weightsFor(false));
+    expect(out.breakdown.map((f) => f.factor).sort()).toEqual(Object.keys(DEFAULT_WEIGHTS).sort());
+    for (const f of out.breakdown) {
+      expect(f.points).toBeCloseTo(f.weight * f.value * 100, 1);
+      expect(f.value).toBeGreaterThanOrEqual(0);
+      expect(f.value).toBeLessThanOrEqual(1);
+      expect(f.explanation).toMatch(/\.$/);
+    }
+    expect(Math.abs(sum(out.breakdown.map((f) => f.points)) - out.score)).toBeLessThanOrEqual(0.55);
+    expect(Number.isInteger(out.score)).toBe(true);
+  });
+
+  it('explanations carry the numbers', () => {
+    const out = scoreSource(input(), weightsFor(false));
+    const by = Object.fromEntries(out.breakdown.map((f) => [f.factor, f.explanation]));
+    expect(by.reach).toBe('Appeared in 14 of 24 queries (58 %).');
+    expect(by.persistence).toBe('Seen on 7 of 8 dates, steady.');
+    expect(by.gapCoverage).toContain('10 of its 20 appearances');
+  });
+
+  it('uninspected sources get an assumed partner fit', () => {
+    const out = scoreSource(input({ inspected: false }), weightsFor(false));
+    const pf = out.breakdown.find((f) => f.factor === 'partnerFit')!;
+    expect(pf.value).toBe(0.3);
+    expect(pf.explanation).toBe('Not inspected: partner fit assumed 0.3.');
+  });
+
+  it('persistence rewards steady over fading and one-off', () => {
+    const w = weightsFor(false);
+    const val = (trend: SourceMetrics['trend']) =>
+      scoreSource(input({}, { trend }), w).breakdown.find((f) => f.factor === 'persistence')!.value;
+    expect(val('steady')).toBeGreaterThan(val('fading'));
+    expect(val('rising')).toBeGreaterThan(val('one-off'));
+    expect(val('fading')).toBeGreaterThan(val('one-off'));
+  });
+
+  it('includes a sales factor and sentence when sales are given', () => {
+    const ev = salesByDomain([aff()]).get('janereviews.com')!;
+    const out = scoreSource(input(), weightsFor(true), { evidence: ev, value: 1 });
+    const sf = out.breakdown.find((f) => f.factor === 'sales')!;
+    expect(sf.value).toBe(1);
+    expect(sf.explanation).toContain('test data');
+    expect(Math.abs(sum(out.breakdown.map((f) => f.points)) - out.score)).toBeLessThanOrEqual(0.55);
+    expect(out.reasons.some((r) => r.includes('3 sales') && r.includes('test data'))).toBe(true);
+  });
+
+  it('a sales weight without sales evidence scores sales at 0', () => {
+    const out = scoreSource(input(), weightsFor(true));
+    const sf = out.breakdown.find((f) => f.factor === 'sales')!;
+    expect(sf.value).toBe(0);
+    expect(sf.points).toBe(0);
+  });
+
+  it('gives 2 to 4 reasons and names a real search when evidence is passed', () => {
+    const out = scoreSource(
+      {
+        ...input(),
+        evidence: [
+          { queryId: 'q03', queryText: 'best cookie-free analytics', asOf: '2026-11-01', rank: 1, url: 'https://janereviews.com/a', title: 'A' },
+          { queryId: 'q04', queryText: 'gdpr analytics', asOf: '2026-10-01', rank: 4, url: 'https://janereviews.com/b', title: 'B' },
+        ],
+      },
+      weightsFor(false),
+    );
+    expect(out.reasons.length).toBeGreaterThanOrEqual(2);
+    expect(out.reasons.length).toBeLessThanOrEqual(4);
+    expect(out.reasons.join(' ')).toContain('"best cookie-free analytics" (rank 1 on 2026-11-01)');
+  });
+
+  it('gives at least two reasons even for a weak source', () => {
+    const out = scoreSource(
+      input({ gapCoverage: 0, gapAppearances: 0, inspected: false }, {
+        appearances: 1, reach: 1 / 24, queriesHit: 1, avgRank: 9, bestRank: 9, position: 0.1,
+        persistence: 1 / 8, trend: 'one-off', timeline: [0, 0, 0, 0, 0, 0, 0, 1], firstSeen: '2026-12-01',
+        lastSeen: '2026-12-01', relevance: 0.1, mentionsCompetitors: [], partnerSignals: undefined,
+      }),
+      weightsFor(false),
+    );
+    expect(out.reasons.length).toBeGreaterThanOrEqual(2);
+    expect(out.offer).toBeUndefined();
+  });
+});
+
+describe('offers', () => {
+  const strong = input({}, { reach: 1, queriesHit: 24, position: 1, persistence: 1, timeline: [3, 3, 3, 3, 3, 3, 3, 3], relevance: 1, partnerFit: 1 });
+  const strongInput = { ...strong, gapCoverage: 1, gapAppearances: 20 };
+
+  it('gold for a strong blog, with reasoning and open disclosure', () => {
+    const out = scoreSource(strongInput, weightsFor(false));
+    expect(out.score).toBeGreaterThanOrEqual(70);
+    expect(out.offer?.tier).toBe('gold');
+    expect(out.offer?.commissionPct).toBe(30);
+    expect(out.offer?.reasoning).toMatch(/disclos/);
+    expect(out.offer?.reasoning).not.toMatch(/hide|hidden|conceal|secret/i);
+  });
+
+  it('tiers follow the score', () => {
+    const w = weightsFor(false);
+    const tiers = [0.95, 0.65, 0.45, 0.2].map((v) => {
+      const out = scoreSource(
+        input({ gapCoverage: v, gapAppearances: 10 }, {
+          reach: v, position: v, persistence: v, timeline: [1, 1, 1, 1, 1, 1, 1, 1], relevance: v,
+          partnerFit: v, mentionsCompetitors: [], mentionsCustomer: false,
+        }),
+        w,
+      );
+      return { score: out.score, tier: out.offer?.tier };
+    });
+    expect(tiers.map((t) => t.tier)).toEqual(['gold', 'silver', 'bronze', undefined]);
+  });
+
+  it('vendor, docs and directory get an offer only when strong', () => {
+    const w = weightsFor(false);
+    const mid = input({ kind: 'directory', gapCoverage: 0.55 }, {
+      reach: 0.55, position: 0.55, persistence: 0.55, relevance: 0.55, partnerFit: 0.55, mentionsCompetitors: [],
+    });
+    const midOut = scoreSource(mid, w);
+    expect(midOut.score).toBeGreaterThanOrEqual(35);
+    expect(midOut.offer).toBeUndefined();
+    expect(scoreSource({ ...mid, kind: 'blog' }, w).offer).toBeDefined();
+    expect(scoreSource({ ...strongInput, kind: 'vendor' }, w).offer?.tier).toBe('gold');
+  });
+});
