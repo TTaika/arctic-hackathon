@@ -6,7 +6,7 @@ import { loadPlausibleFixture } from './fixtures.ts';
 import { plausibleDecisions, withDecisions } from './fixtures-decisions.ts';
 import type { ScoreInput } from './internal.ts';
 import { aggregate } from './metrics.ts';
-import { DEFAULT_WEIGHTS, INFLUENCE_FULL_SHARE, influenceFactor, scoreSource, weightsFor } from './score.ts';
+import { DEFAULT_WEIGHTS, INFLUENCE_BONUS, INFLUENCE_FULL_SHARE, influenceFactor, scoreSource, weightsFor } from './score.ts';
 import { computeVisibility } from './visibility.ts';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -62,19 +62,15 @@ describe('weightsFor with decisions', () => {
     expect(weightsFor(false)).toEqual({ ...DEFAULT_WEIGHTS });
   });
 
-  it('adds influence and renormalizes to 1, with and without sales', () => {
+  it('adds influence as a bonus on top and leaves the other weights untouched, with and without sales', () => {
     for (const hasSales of [false, true]) {
       const w = weightsFor(hasSales, true);
-      expect(sum(Object.values(w))).toBeCloseTo(1, 10);
-      expect(w.influence).toBeGreaterThan(0);
+      const { influence, ...base } = w;
+      expect(base).toEqual(weightsFor(hasSales, false));
+      expect(sum(Object.values(base))).toBeCloseTo(1, 10);
+      expect(influence).toBeCloseTo(INFLUENCE_BONUS / 100, 10);
       expect('sales' in w).toBe(hasSales);
-      // Proportions of the default factors are kept.
-      expect(w.reach / w.relevance).toBeCloseTo(DEFAULT_WEIGHTS.reach / DEFAULT_WEIGHTS.relevance, 10);
-      expect(w.reach).toBeLessThan(DEFAULT_WEIGHTS.reach);
     }
-    // Influence weighs as much as sales.
-    const both = weightsFor(true, true);
-    expect(both.influence).toBeCloseTo(both.sales, 10);
   });
 });
 
@@ -119,7 +115,54 @@ describe('influence factor', () => {
     expect(influenceFactor(15, 20).value).toBe(1);
     expect(influenceFactor(3, 0).value).toBe(0);
     expect(influenceFactor(3, 20).explanation).toBe('The buying agent relied on it in 3 of 20 simulated purchases (15 %).');
-    expect(influenceFactor(0, 20).explanation).toContain('did not rely on it in any of 20');
+    expect(influenceFactor(0, 20).explanation).toBe(
+      'Not among the pages the buying agent read on the latest date; this bonus adds nothing and takes nothing away.',
+    );
+  });
+
+  it('with citedIn 0, score, tier, reasons and base factors equal those without decisions', () => {
+    // Over many generated sources, so the tier boundaries are crossed too.
+    for (let i = 0; i < 120; i++) {
+      const r = (k: number) => ((i * 7919 + k * 104729) % 1000) / 1000;
+      const m: Partial<SourceMetrics> = {
+        appearances: 1 + Math.floor(r(1) * 20),
+        reach: r(2),
+        queriesHit: Math.floor(r(2) * 16),
+        position: r(3),
+        persistence: r(4),
+        trend: (['steady', 'rising', 'fading', 'new', 'one-off'] as const)[i % 5],
+        timeline: Array.from({ length: 8 }, (_, k) => (r(k + 5) > 0.3 ? 1 : 0)),
+        relevance: r(13),
+        partnerFit: r(14),
+        citedIn: 0,
+      };
+      for (const hasSales of [false, true]) {
+        const without = scoreSource(input(m, 0), weightsFor(hasSales, false));
+        const withDecisions = scoreSource(input(m, 22), weightsFor(hasSales, true));
+        expect(withDecisions.score).toBe(without.score);
+        expect(withDecisions.offer).toEqual(without.offer);
+        expect(withDecisions.reasons).toEqual(without.reasons);
+        const influence = withDecisions.breakdown.find((b) => b.factor === 'influence')!;
+        expect(influence.points).toBe(0);
+        expect(withDecisions.breakdown.filter((b) => b.factor !== 'influence')).toEqual(without.breakdown);
+      }
+    }
+  });
+
+  it('lifts a cited source by at most INFLUENCE_BONUS points and can raise its tier', () => {
+    const base = scoreSource(input({ citedIn: 0, timeline: [1, 1, 1, 1, 1, 1, 1, 1] }), weightsFor(false, true));
+    const cited = scoreSource(input({ citedIn: 10, timeline: [1, 1, 1, 1, 1, 1, 1, 1] }), weightsFor(false, true));
+    expect(cited.score - base.score).toBeGreaterThan(0);
+    expect(cited.score - base.score).toBeLessThanOrEqual(INFLUENCE_BONUS);
+    expect(cited.breakdown.find((b) => b.factor === 'influence')!.points).toBeCloseTo(INFLUENCE_BONUS, 5);
+    const rank = { bronze: 1, silver: 2, gold: 3 } as const;
+    expect(rank[cited.offer!.tier]).toBeGreaterThanOrEqual(rank[base.offer?.tier ?? 'bronze']);
+    // Never above 100.
+    const top = scoreSource(
+      input({ citedIn: 20, reach: 1, position: 1, persistence: 1, relevance: 1, partnerFit: 1, timeline: [3, 3, 3, 3, 3, 3, 3, 3], appearances: 24 }),
+      weightsFor(false, true),
+    );
+    expect(top.score).toBeLessThanOrEqual(100);
   });
 
   it('raises the score of a cited source and names the queries when it is a top factor', () => {
@@ -136,7 +179,7 @@ describe('influence factor', () => {
       'The buying agent relied on it in 8 of 20 simulated purchases, for "best privacy analytics", "cheap analytics", "GA alternative" and 1 more.',
     );
     expect(uncited.reasons.some((r) => r.includes('buying agent'))).toBe(false);
-    expect(sum(cited.breakdown.map((b) => b.weight))).toBeCloseTo(1, 3);
+    expect(sum(cited.breakdown.map((b) => b.weight))).toBeCloseTo(1 + INFLUENCE_BONUS / 100, 3);
   });
 
   it('is absent from the breakdown without decisions', () => {

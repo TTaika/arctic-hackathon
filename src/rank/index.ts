@@ -4,7 +4,7 @@ import { classifySources } from './classify.ts';
 import { computeFocus as focus } from './focus.ts';
 import { aggregate } from './metrics.ts';
 import { inspectPartners, isVendorOfOwnProduct, VENDOR_NOTE_PREFIX } from './partner.ts';
-import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
+import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, INFLUENCE_BONUS, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
 import { adviseOwned, computeVisibility } from './visibility.ts';
 import type { Aggregate, Classification, PartnerResult } from './internal.ts';
 
@@ -28,7 +28,15 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   if (fallbacks) notes.push(`${fallbacks} sources could not be classified by the model and got a cautious default.`);
 
   const sales = salesByDomain(opts.sales ?? []);
-  const weights = weightsFor(sales.size > 0, (totals.decisions ?? 0) > 0);
+  const decisions = totals.decisions ?? 0;
+  const weights = weightsFor(sales.size > 0, decisions > 0);
+  if (decisions > 0) {
+    notes.push(
+      `Influence is a bonus of up to ${INFLUENCE_BONUS} points on top of the other factors, not a share of them: ` +
+        `it rests on only ${decisions} simulated ${decisions === 1 ? 'purchase' : 'purchases'}, and the buying agent read the top results, which are mostly vendors. ` +
+        'A source it did not read keeps the score and tier it would have without purchases.',
+    );
+  }
   const maxEarnings = Math.max(0, ...[...sales.values()].map((s) => s.earningsCents));
 
   const metricsFor = (a: Aggregate, c: Classification | undefined, p: PartnerResult | undefined): SourceMetrics => ({
@@ -40,7 +48,7 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
     ...(p?.signals ? { partnerSignals: p.signals } : {}),
     ...(sales.get(a.domain) ? { sales: sales.get(a.domain) } : {}),
   });
-  const scoreOf = (a: Aggregate, p: PartnerResult | undefined) => {
+  const scoreOf = (a: Aggregate, p: PartnerResult | undefined, w = weights) => {
     const c = classes.get(a.domain);
     const ev = sales.get(a.domain);
     return scoreSource(
@@ -55,15 +63,18 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
         evidence: a.evidence,
         citedQueries: a.citedBy,
       },
-      weights,
+      w,
       ev ? { evidence: ev, value: salesValue(ev, maxEarnings) } : undefined,
     );
   };
 
-  // Pick candidates by a preliminary score (partner fit unknown), then read their pages.
+  // Pick candidates by a preliminary score (partner fit unknown), then read their pages. The
+  // influence bonus is left out here, so a cited source cannot push an uncited one out of the
+  // reading list: uncited sources keep exactly the fit, score and tier they have without purchases.
   const independents = aggregates.filter((a) => classOf(a.domain) === 'independent');
+  const baseWeights = weightsFor(sales.size > 0, false);
   const candidates = independents
-    .map((a) => ({ a, s: scoreOf(a, undefined).score }))
+    .map((a) => ({ a, s: scoreOf(a, undefined, baseWeights).score }))
     .sort((x, y) => y.s - x.s)
     .slice(0, INSPECT_TOP)
     .map((x) => x.a);
