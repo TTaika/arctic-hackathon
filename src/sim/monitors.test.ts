@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Monitor, MonitorList, MonitorResult, ResultList } from 'keenable';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProductProfile, SimQuery } from '../../shared/types.ts';
-import { API, buildTopic, idempotencyKey, MonitorError, monitorResults, topicQueries, watchCategory } from './monitors.ts';
+import { buildTopic, idempotencyKey, monitorResults, type MonitorsClient, topicQueries, watchCategory } from './monitors.ts';
 
 const profile: ProductProfile = {
   name: 'Acme',
@@ -63,161 +64,169 @@ describe('idempotencyKey', () => {
   });
 });
 
-// ---------- HTTP, with a mocked fetch ----------
+// ---------- SDK calls, with a fake client (no network) ----------
 
-interface Call {
-  url: string;
-  method: string;
-  headers: Record<string, string>;
-  body?: unknown;
+function monitor(id: string, query: string, status = 'active', type = 'search'): Monitor {
+  return {
+    id,
+    object: 'monitor',
+    name: null,
+    status,
+    type,
+    search: type === 'search' ? { query, maxResults: 20, includeDomains: null, excludeDomains: null, contentText: false } : null,
+    page: null,
+    disabledReason: null,
+    schedule: null,
+    outputSchema: null,
+    webhook: null,
+    metadata: null,
+    lastRunAt: null,
+    nextRunAt: null,
+    upcomingRuns: [],
+    createdAt: '2026-12-03T00:00:00Z',
+    updatedAt: '2026-12-03T00:00:00Z',
+    raw: {},
+  };
 }
 
-let calls: Call[];
-let responses: Response[];
-const savedKey = process.env.KEENABLE_API_KEY;
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+function page<T>(data: T[], nextCursor: string | null = null): { data: T[]; hasMore: boolean; nextCursor: string | null; raw: Record<string, unknown> } {
+  return { data, hasMore: nextCursor !== null, nextCursor, raw: {} };
 }
 
-beforeEach(() => {
-  calls = [];
-  responses = [];
-  process.env.KEENABLE_API_KEY = 'test-key';
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init: RequestInit) => {
-      calls.push({
-        url,
-        method: init.method ?? 'GET',
-        headers: init.headers as Record<string, string>,
-        body: init.body ? JSON.parse(init.body as string) : undefined,
-      });
-      const r = responses.shift();
-      if (!r) throw new Error(`unexpected fetch ${url}`);
-      return r;
-    }),
-  );
-});
+function result(url: string, extra: Partial<MonitorResult> = {}): MonitorResult {
+  return {
+    url,
+    title: null,
+    author: null,
+    publishedAt: null,
+    acquiredAt: null,
+    image: null,
+    matchedAt: null,
+    publishedAtSource: null,
+    summary: null,
+    importance: null,
+    kind: null,
+    sourceType: null,
+    raw: {},
+    ...extra,
+  };
+}
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  if (savedKey === undefined) delete process.env.KEENABLE_API_KEY;
-  else process.env.KEENABLE_API_KEY = savedKey;
-});
+function fakeClient(lists: MonitorList[] = [], results: ResultList[] = [], created = monitor('m-new', '')) {
+  return {
+    list: vi.fn(async () => lists.shift() ?? page<Monitor>([])),
+    create: vi.fn(async () => created),
+    results: vi.fn(async () => results.shift() ?? page<MonitorResult>([])),
+  } satisfies MonitorsClient;
+}
 
 describe('watchCategory', () => {
   const topic = buildTopic(profile, queries);
+  const key = idempotencyKey('acme.test', topic);
 
-  it('creates a search monitor with the topic and an idempotency key', async () => {
-    responses.push(json({ data: [{ id: 'm-other', query: 'something else', status: 'active' }] }));
-    responses.push(json({ id: 'm-new', query: topic, status: 'active' }, 201));
+  it('creates a daily search monitor with the topic, our metadata and the idempotency key', async () => {
+    const client = fakeClient([page([monitor('m-other', 'something else')])]);
 
-    const r = await watchCategory(profile, queries);
+    const r = await watchCategory(profile, queries, client);
 
     expect(r).toEqual({ id: 'm-new', topic });
-    expect(calls).toHaveLength(2);
-    expect(calls[0]).toMatchObject({ method: 'GET', url: API.base + API.listPath });
-    expect(calls[0].headers['X-API-Key']).toBe('test-key');
-    const create = calls[1];
-    expect(create).toMatchObject({ method: 'POST', url: API.base + API.createPath });
-    expect(create.headers['Idempotency-Key']).toBe(idempotencyKey('acme.test', topic));
-    expect(create.body).toEqual({ [API.typeField]: API.typeSearch, [API.topicField]: topic });
+    expect(client.list).toHaveBeenCalledWith({ metadata: { app: 'lifo', key } });
+    expect(client.create).toHaveBeenCalledTimes(1);
+    expect(client.create).toHaveBeenCalledWith({
+      type: 'search',
+      search: { query: topic, maxResults: 20 },
+      name: 'LIFO: Acme / privacy-friendly web analytics',
+      schedule: { type: 'interval', value: '1d' },
+      metadata: { app: 'lifo', key, domain: 'acme.test' },
+      idempotencyKey: key,
+    });
   });
 
   it('reuses an existing active monitor with the same topic and creates nothing', async () => {
-    responses.push(json({ data: [{ id: 'm-old', query: topic, status: 'active' }] }));
+    const client = fakeClient([page([monitor('m-old', topic)])]);
 
-    const r = await watchCategory(profile, queries);
+    const r = await watchCategory(profile, queries, client);
 
     expect(r).toEqual({ id: 'm-old', topic });
-    expect(calls.map((c) => c.method)).toEqual(['GET']);
+    expect(client.create).not.toHaveBeenCalled();
   });
 
-  it('follows the list cursor and skips disabled monitors', async () => {
-    responses.push(json({ monitors: [{ id: 'm-dead', topic, status: 'disabled' }], next_cursor: 'c2' }));
-    responses.push(json({ monitors: [{ id: 'm-live', search: { query: topic }, status: 'paused' }] }));
+  it('follows the list cursor and skips disabled and page monitors', async () => {
+    const client = fakeClient([
+      page([monitor('m-dead', topic, 'disabled'), monitor('m-page', topic, 'active', 'page')], 'c2'),
+      page([monitor('m-live', topic, 'paused')]),
+    ]);
 
-    const r = await watchCategory(profile, queries);
+    const r = await watchCategory(profile, queries, client);
 
     expect(r.id).toBe('m-live');
-    expect(calls[1].url).toBe(`${API.base}${API.listPath}?${API.cursorParam}=c2`);
+    expect(client.list).toHaveBeenNthCalledWith(2, { metadata: { app: 'lifo', key }, cursor: 'c2' });
+    expect(client.create).not.toHaveBeenCalled();
   });
 
-  it('names the missing id field instead of returning a wrong id', async () => {
-    responses.push(json([]));
-    responses.push(json({ monitor_name: 'x' }));
-    await expect(watchCategory(profile, queries)).rejects.toThrow(/create response has no id \/ monitor_id field/);
+  it('passes SDK errors through', async () => {
+    const client = fakeClient();
+    client.list.mockRejectedValueOnce(new Error('Monitors are not enabled for this organization'));
+    await expect(watchCategory(profile, queries, client)).rejects.toThrow(/not enabled/);
+    expect(client.create).not.toHaveBeenCalled();
   });
 
-  it('gives a clear message on an HTTP error', async () => {
-    responses.push(json({ error: { message: 'Monitors are not enabled for this organization' } }, 403));
-    const err = await watchCategory(profile, queries).catch((e) => e);
-    expect(err).toBeInstanceOf(MonitorError);
-    expect(err.status).toBe(403);
-    expect(err.message).toBe(
-      `Keenable monitors GET ${API.listPath} failed with HTTP 403: Monitors are not enabled for this organization`,
-    );
-  });
+  describe('without an injected client', () => {
+    const saved = process.env.KEENABLE_API_KEY;
+    afterEach(() => {
+      if (saved === undefined) delete process.env.KEENABLE_API_KEY;
+      else process.env.KEENABLE_API_KEY = saved;
+    });
 
-  it('refuses to run without an API key', async () => {
-    delete process.env.KEENABLE_API_KEY;
-    await expect(watchCategory(profile, queries)).rejects.toThrow(/KEENABLE_API_KEY/);
-    expect(calls).toHaveLength(0);
+    it('refuses to run without an API key', async () => {
+      delete process.env.KEENABLE_API_KEY;
+      await expect(watchCategory(profile, queries)).rejects.toThrow(/KEENABLE_API_KEY/);
+    });
   });
 });
 
 describe('monitorResults', () => {
-  it('maps flat results and fills domain with domainOf', async () => {
-    responses.push(
-      json({
-        data: [
-          { url: 'https://www.example.com/post', title: 'Post', found_at: '2026-12-03T10:00:00Z' },
-          { page: { url: 'https://jane.substack.com/p/x', title: 'Jane' }, created_at: '2026-12-03T11:00:00Z' },
-        ],
-      }),
+  it('maps results, fills domain with domainOf and picks the best time', async () => {
+    const client = fakeClient(
+      [],
+      [
+        page([
+          result('https://www.example.com/post', { title: 'Post', matchedAt: '2026-12-03T10:00:00Z', publishedAt: '2026-12-01T00:00:00Z' }),
+          result('https://jane.substack.com/p/x', { title: 'Jane', publishedAt: '2026-12-02T00:00:00Z' }),
+          result('https://a.test/1'),
+        ]),
+      ],
     );
 
-    const pages = await monitorResults('m 1');
+    const pages = await monitorResults('m1', client);
 
-    expect(calls[0]).toMatchObject({ method: 'GET', url: API.base + API.resultsPath('m 1') });
-    expect(calls[0].url).toContain('m%201');
+    expect(client.results).toHaveBeenCalledWith('m1', {});
     expect(pages).toEqual([
       { url: 'https://www.example.com/post', domain: 'example.com', title: 'Post', foundAt: '2026-12-03T10:00:00Z' },
-      { url: 'https://jane.substack.com/p/x', domain: 'jane.substack.com', title: 'Jane', foundAt: '2026-12-03T11:00:00Z' },
+      { url: 'https://jane.substack.com/p/x', domain: 'jane.substack.com', title: 'Jane', foundAt: '2026-12-02T00:00:00Z' },
+      { url: 'https://a.test/1', domain: 'a.test', title: '', foundAt: null },
     ]);
   });
 
-  it('flattens runs that hold several pages, using the run time, and drops duplicate urls', async () => {
-    responses.push(
-      json({
-        results: [
-          { created_at: '2026-12-02T00:00:00Z', items: [{ url: 'https://a.test/1' }, { url: 'https://reddit.com/r/SaaS/x', title: 'R' }] },
-          { created_at: '2026-12-03T00:00:00Z', items: [{ url: 'https://a.test/1' }] },
-        ],
-      }),
+  it('follows the cursor and drops duplicate urls', async () => {
+    const client = fakeClient(
+      [],
+      [
+        page([result('https://a.test/1'), result('https://reddit.com/r/SaaS/x', { title: 'R' })], 'c2'),
+        page([result('https://a.test/1')]),
+      ],
     );
 
-    const pages = await monitorResults('m1');
+    const pages = await monitorResults('m1', client);
 
-    expect(pages).toEqual([
-      { url: 'https://a.test/1', domain: 'a.test', title: '', foundAt: '2026-12-02T00:00:00Z' },
-      { url: 'https://reddit.com/r/SaaS/x', domain: 'reddit.com/r/saas', title: 'R', foundAt: '2026-12-02T00:00:00Z' },
+    expect(client.results).toHaveBeenNthCalledWith(2, 'm1', { cursor: 'c2' });
+    expect(pages.map((p) => [p.url, p.domain])).toEqual([
+      ['https://a.test/1', 'a.test'],
+      ['https://reddit.com/r/SaaS/x', 'reddit.com/r/saas'],
     ]);
   });
 
   it('returns an empty list for a fresh monitor', async () => {
-    responses.push(json({ data: [] }));
-    expect(await monitorResults('m1')).toEqual([]);
-  });
-
-  it('names the missing field instead of returning wrong data', async () => {
-    responses.push(json({ data: [{ title: 'no url' }] }));
-    await expect(monitorResults('m1')).rejects.toThrow(/has no url \/ link field/);
-  });
-
-  it('gives a clear message on an HTTP error with a plain-text body', async () => {
-    responses.push(new Response('not found', { status: 404 }));
-    await expect(monitorResults('nope')).rejects.toThrow(`failed with HTTP 404: not found`);
+    expect(await monitorResults('m1', fakeClient())).toEqual([]);
   });
 });

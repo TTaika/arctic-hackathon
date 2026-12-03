@@ -28,7 +28,7 @@ async function main(): Promise<void> {
 
   const pages = await monitorResults(id);
   console.log(`Results: ${pages.length}${pages.length ? '' : ' (normal for a new monitor: it only matches pages published after creation)'}`);
-  for (const p of pages.slice(0, 10)) console.log(`  ${p.foundAt}  ${p.domain}  ${p.title || p.url}`);
+  for (const p of pages.slice(0, 10)) console.log(`  ${p.foundAt ?? '(no time)'}  ${p.domain}  ${p.title || p.url}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
