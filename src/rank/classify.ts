@@ -14,6 +14,8 @@ const MAX_SINGLE_RETRIES = 1;
 const MODEL = 'claude-haiku-5-5';
 
 const CLASSES: SourceClass[] = ['owned', 'independent', 'out-of-reach'];
+/** Start of classReason for a site the model took for the customer's own: a copy the customer cannot edit. */
+export const COPY_REASON = "A copy of the product's own pages on a site it cannot edit, so out of reach.";
 const KINDS: SourceKind[] = [
   'blog',
   'review-site',
@@ -162,9 +164,12 @@ export function parseClassification(
     const mentions = Array.isArray(item.mentionsCompetitors)
       ? [...new Set(item.mentionsCompetitors.filter((m): m is string => typeof m === 'string').map((m) => known.get(m.toLowerCase().trim())).filter((m): m is string => Boolean(m)))]
       : [];
+    // Owned means the customer can change it, which only profile.ownedDomains decides (classifyByRules).
+    // A model answer of "owned" is a mirror or copy of the customer's content: out of reach.
+    const copy = cls === 'owned';
     out.set(domain, {
-      class: cls as SourceClass,
-      classReason: reason,
+      class: copy ? 'out-of-reach' : (cls as SourceClass),
+      classReason: copy ? `${COPY_REASON} ${reason}` : reason,
       kind,
       relevance: rel,
       mentionsCustomer: item.mentionsCustomer === true,
@@ -209,8 +214,8 @@ export type AskTextFn = (opts: AskOptions) => Promise<string>;
 const SYSTEM = `You classify web sources that AI shopping agents read when researching a product category.
 For each source decide:
 - class: "independent" (a third party the product could partner with: blogs, reviewers, comparison sites, newsletters, news, forums, writers),
-  "out-of-reach" (a competitor's own site, another vendor's own site selling its own product, or anything that would never be an affiliate partner),
-  or "owned" (only if it clearly belongs to the product itself).
+  or "out-of-reach" (a competitor's own site, another vendor's own site selling its own product, or anything that would never be an affiliate partner).
+  Never answer "owned": the product's own sites are already known. A mirror, proxy or scraped copy of the product's own pages is "out-of-reach"; say in classReason that it is a copy.
   A site that sells its own product in the category is "out-of-reach" with kind "vendor", even when it publishes comparisons.
 - classReason: one short sentence (at most 15 words) why.
 - kind: one of ${KINDS.join(', ')}.
