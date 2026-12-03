@@ -8,6 +8,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { ROOT, readJson, writeJson } from '../shared/cache.ts';
 import { demoInvites, demoSales } from '../shared/demo-affiliates.ts';
+import { domainOf } from '../shared/domains.ts';
 import { env } from '../shared/env.ts';
 import { timeMachineStatus } from '../shared/keenable.ts';
 import { llmConfigured } from '../shared/llm.ts';
@@ -91,7 +92,12 @@ async function runAnalysis(a: Analysis) {
   };
   try {
     step('profiling', 'Reading the product');
-    a.profile = await sim.buildProfile(a.input);
+    // v9: extra owned domains (a former brand's site, say) are added after profiling, so the
+    // profile itself, and with it the cached searches, stay the same.
+    const { ownedDomains: extraOwned = [], ...productInput } = a.input;
+    a.profile = await sim.buildProfile(productInput);
+    const owned = new Set([...a.profile.ownedDomains, ...extraOwned.map((d) => domainOf(d))]);
+    a.profile.ownedDomains = [...owned].filter(Boolean);
 
     step('generating-queries', 'Writing the searches a buying agent would make');
     const queries = await sim.generateQueries(a.profile, { count: a.options.queryCount, focus: a.focus });

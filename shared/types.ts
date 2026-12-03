@@ -11,6 +11,11 @@ export interface ProductInput {
   description?: string;
   /** Optional known competitor names or domains. */
   competitors?: string[];
+  /**
+   * v9. Optional further domains the customer controls, e.g. a former brand's site after a rename.
+   * The app adds them to `profile.ownedDomains`, so their pages count as owned.
+   */
+  ownedDomains?: string[];
 }
 
 export interface ProductProfile {
