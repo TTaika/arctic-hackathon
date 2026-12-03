@@ -117,6 +117,30 @@ export interface SimApi {
   ): Promise<Simulation>;
 }
 
+// ---------- watching (src/sim/monitors.ts, Keenable Monitors) ----------
+
+/** A new page a Keenable monitor found for the product's category after the analysis. */
+export interface WatchPage {
+  url: string;
+  domain: string;
+  title: string;
+  /** ISO time, or null when Keenable gave none. */
+  foundAt: string | null;
+  /** How the ranking classed this domain, or null when the simulation never saw it: a new source. */
+  knownAs: SourceClass | null;
+}
+
+/** The standing Keenable monitor that keeps watching the category between simulation rounds. */
+export interface Watch {
+  monitorId: string;
+  /** The plain-language topic the monitor watches. */
+  topic: string;
+  /** ISO time of the last read. */
+  checkedAt: string;
+  /** Newest first. Empty right after creation: a monitor only matches pages published later. */
+  pages: WatchPage[];
+}
+
 // ---------- ranking (src/rank) ----------
 
 /** owned: the customer can edit it. independent: could be a partner. out-of-reach: competitor or never a partner. */
@@ -397,6 +421,8 @@ export interface Analysis {
   sales?: AffiliateSales[];
   /** Direction learned from sales, to steer the next round. */
   focus?: Focus;
+  /** Set once the category is watched by a Keenable monitor. */
+  watch?: Watch;
 }
 
 export interface AnalysisSummary {
