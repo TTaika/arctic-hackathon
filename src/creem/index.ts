@@ -13,19 +13,42 @@ import type {
 import { isInboxAlias } from './alias.ts';
 
 const MODE = 'test' as const;
-const DEMO_EXTERNAL_ID = 'affiliate-radar-demo';
-const DEMO_PRODUCT = {
+
+type ProductRequest = Parameters<Creem['products']['create']>[0]['createProductRequestEntity'];
+/** A product we find by external_id, or create from these fields when no active one exists. */
+type ProductSpec = ProductRequest & { externalId: string };
+type Product = NonNullable<CreemStatus['product']>;
+
+const DEMO_PRODUCT: ProductSpec = {
+  externalId: 'affiliate-radar-demo',
   name: 'Affiliate Radar demo',
   description: 'Demo product for the Affiliate Radar hackathon project. CREEM test mode, no real charges.',
   price: 2900,
   currency: 'USD',
-} as const;
+  billingType: 'onetime',
+  taxCategory: 'saas',
+  status: 'active',
+};
+/** Our own service, sold through CREEM. Pricing: PLAN.md, "Pricing proposal for our own customers". */
+const SUBSCRIPTION_PRODUCT: ProductSpec = {
+  externalId: 'lifo-agent-visibility',
+  name: 'LIFO Agent Visibility',
+  description:
+    'Continuous AI-agent visibility simulation, ranked affiliate sources, own-page advice and invitations. One product, billed monthly.',
+  price: 14900,
+  currency: 'EUR',
+  billingType: 'recurring',
+  billingPeriod: 'every-month',
+  taxCategory: 'saas',
+  status: 'active',
+};
 /** address (lowercase) → source domain, written by sendInvites. */
 const INVITE_MAP_FILE = 'creem/invites.json';
 const MAX_PAGES = 50;
 
 let client: { key: string; sdk: Creem } | undefined;
-let demoProduct: NonNullable<CreemStatus['product']> | undefined;
+let demoProduct: Product | undefined;
+let subscriptionProduct: Product | undefined;
 const run = limiter(3, 8);
 
 function sdk(): Creem {
@@ -77,29 +100,17 @@ function inviteStatus(raw: string): { status: InviteResult['status']; note?: str
   return { status: 'pending', note: `CREEM reports status "${raw}"` };
 }
 
-type Found = Awaited<ReturnType<typeof findDemoProduct>>;
+type Found = Awaited<ReturnType<typeof findProduct>>;
 
-async function findDemoProduct(api: Creem) {
-  return allItems(await api.products.search({ externalId: DEMO_EXTERNAL_ID, pageSize: 10 }));
+async function findProduct(api: Creem, spec: ProductSpec) {
+  return allItems(await api.products.search({ externalId: spec.externalId, pageSize: 10 }));
 }
 
-/** The active demo product, created (or unarchived) by external_id when missing. */
-async function ensureDemoProduct(api: Creem, found?: Found): Promise<NonNullable<CreemStatus['product']>> {
-  found ??= await findDemoProduct(api);
-  const active = found.find((p) => p.externalId === DEMO_EXTERNAL_ID && p.status === 'active');
-  const p =
-    active ??
-    (
-      await api.products.create({
-        createProductRequestEntity: {
-          ...DEMO_PRODUCT,
-          billingType: 'onetime',
-          taxCategory: 'saas',
-          externalId: DEMO_EXTERNAL_ID,
-          status: 'active',
-        },
-      })
-    ).result;
+/** The active product for this spec, created by external_id when missing. */
+async function ensureProduct(api: Creem, spec: ProductSpec, found?: Found): Promise<Product> {
+  found ??= await findProduct(api, spec);
+  const active = found.find((p) => p.externalId === spec.externalId && p.status === 'active');
+  const p = active ?? (await api.products.create({ createProductRequestEntity: spec })).result;
   return { id: p.id, name: p.name, priceCents: p.price, currency: p.currency };
 }
 
@@ -110,13 +121,13 @@ export const status: CreemApi['status'] = async () => {
   try {
     api = sdk();
     // The product lookup is the one cheap call that also proves the key works.
-    found = await findDemoProduct(api);
+    found = await findProduct(api, DEMO_PRODUCT);
   } catch (e) {
     demoProduct = undefined;
     return { configured: false, mode: MODE, error: `CREEM key check failed: ${message(e)}` };
   }
   try {
-    demoProduct = await ensureDemoProduct(api, found);
+    demoProduct = await ensureProduct(api, DEMO_PRODUCT, found);
     return { configured: true, mode: MODE, product: demoProduct };
   } catch (e) {
     return { configured: true, mode: MODE, error: `demo product setup failed: ${message(e)}` };
@@ -223,8 +234,16 @@ export const getSales: CreemApi['getSales'] = async () => {
 
 export const createTestCheckout: CreemApi['createTestCheckout'] = async (affiliateCode) => {
   const api = sdk();
-  if (!demoProduct) demoProduct = await ensureDemoProduct(api);
+  if (!demoProduct) demoProduct = await ensureProduct(api, DEMO_PRODUCT);
   const checkout = await api.checkouts.create({ productId: demoProduct.id, affiliateCode });
+  if (!checkout.checkoutUrl) throw new Error(`CREEM returned checkout ${checkout.id} without a checkout_url`);
+  return { checkoutUrl: checkout.checkoutUrl, mode: MODE };
+};
+
+export const createSubscriptionCheckout: CreemApi['createSubscriptionCheckout'] = async () => {
+  const api = sdk();
+  if (!subscriptionProduct) subscriptionProduct = await ensureProduct(api, SUBSCRIPTION_PRODUCT);
+  const checkout = await api.checkouts.create({ productId: subscriptionProduct.id });
   if (!checkout.checkoutUrl) throw new Error(`CREEM returned checkout ${checkout.id} without a checkout_url`);
   return { checkoutUrl: checkout.checkoutUrl, mode: MODE };
 };
