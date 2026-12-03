@@ -4,8 +4,35 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LIFO: visible to buying agents</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./sections/start.css" />
+    <link rel="stylesheet" href="./sections/progress.css" />
+    <link rel="stylesheet" href="./sections/visibility.css" />
+    <link rel="stylesheet" href="./sections/timeline.css" />
+    <link rel="stylesheet" href="./sections/sources.css" />
+    <link rel="stylesheet" href="./sections/invite.css" />
+    <link rel="stylesheet" href="./sections/sales.css" />
+    <link rel="stylesheet" href="./sections/owned.css" />
   </head>
   <body>
-    <p>UI placeholder. The UI sector replaces this file.</p>
+    <header class="topbar">
+      <a class="brand" href="./">LIFO <span>visible to buying agents</span></a>
+      <nav class="steps" id="steps"></nav>
+      <div class="topbar-right" id="topbar-right"></div>
+    </header>
+    <div id="banner"></div>
+    <main id="app">
+      <!-- Each section is rendered by src/web/public/sections/<name>.js. Order = demo order. -->
+      <section id="sec-start" class="section"></section>
+      <section id="sec-progress" class="section"></section>
+      <section id="sec-visibility" class="section"></section>
+      <section id="sec-timeline" class="section"></section>
+      <section id="sec-sources" class="section"></section>
+      <section id="sec-invite" class="section"></section>
+      <section id="sec-sales" class="section"></section>
+      <section id="sec-owned" class="section"></section>
+    </main>
+    <div id="toasts"></div>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>
