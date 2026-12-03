@@ -1,1 +1,4 @@
 /* Styles for sections/health.js. Prefix classes with .health- */
+.health { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.health-chip { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; }
+.health-label { color: var(--muted); }
