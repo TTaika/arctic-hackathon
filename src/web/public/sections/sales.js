@@ -148,7 +148,7 @@ export function render(root, ctx) {
           h('div', { class: 'card' }, h('div', { class: 'stat-label' }, 'Source kinds'), weightChips(f.sourceKinds)),
         ),
         f.basedOn?.length
-          ? h('p', { class: 'small muted' }, 'Based on: ', f.basedOn.map((b) => `${b.domain} (${b.conversions} conversions, ${money(b.earningsCents)})`).join('; '))
+          ? h('p', { class: 'small muted' }, 'Based on: ', f.basedOn.map((b) => { const cur = (a.sales || []).find((s) => s.domain === b.domain)?.currency; const amount = cur ? money(b.earningsCents, cur) : (b.earningsCents / 100).toFixed(2); return `${b.domain} (${b.conversions} conversions, ${amount})`; }).join('; '))
           : null,
         h('div', { class: 'row sales-cta' }, h('button', { class: 'primary', disabled: ui.rerunning, onclick: rerun }, ui.rerunning ? 'Starting…' : 'Run next round')),
       ),
