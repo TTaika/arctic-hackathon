@@ -560,16 +560,17 @@ function visibilityOf(sim, sources, totalSearches, decisions, defs = SOURCE_DEFS
   let purchases;
   if (decisions && decisions.length) {
     const counts = new Map();
-    for (const d of decisions) {
+    const neutral = decisions.filter((d) => !(qById[d.queryId] && qById[d.queryId].namesProduct));
+    for (const d of neutral) {
       if (!d.chosenProduct) continue;
       const c = counts.get(d.chosenProduct) || { product: d.chosenProduct, domain: d.chosenDomain, count: 0 };
       c.count++;
       counts.set(d.chosenProduct, c);
     }
     const topChosen = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
-    const total = decisions.length;
-    const considered = decisions.filter((d) => d.customerConsidered).length;
-    const chosen = decisions.filter((d) => d.customerChosen).length;
+    const total = neutral.length;
+    const considered = neutral.filter((d) => d.customerConsidered).length;
+    const chosen = neutral.filter((d) => d.customerChosen).length;
     purchases = {
       total,
       customerConsidered: considered,
