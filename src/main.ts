@@ -1,0 +1,231 @@
+// App entry: HTTP API, the analysis pipeline and the static UI. Owner: leader.
+import '../shared/env.ts';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { serve } from '@hono/node-server';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { ROOT, readJson, writeJson } from '../shared/cache.ts';
+import { env } from '../shared/env.ts';
+import { timeMachineStatus } from '../shared/keenable.ts';
+import { llmConfigured } from '../shared/llm.ts';
+import type { Analysis, AnalysisOptions, AnalysisSummary, Focus, InviteRequest, ProductInput } from '../shared/types.ts';
+import * as creem from './creem/index.ts';
+import * as rank from './rank/index.ts';
+import * as sim from './sim/index.ts';
+
+const analyses = new Map<string, Analysis>();
+const index = readJson<string[]>('analyses/index.json') ?? [];
+for (const id of index) {
+  const a = readJson<Analysis>(`analyses/${id}.json`);
+  if (!a) continue;
+  // A run that was in flight when the server stopped cannot continue.
+  if (a.status !== 'done' && a.status !== 'error') {
+    a.status = 'error';
+    a.error = 'The server restarted during this run. Start it again.';
+  }
+  analyses.set(id, a);
+}
+
+function save(a: Analysis) {
+  analyses.set(a.id, a);
+  writeJson(`analyses/${a.id}.json`, a);
+  writeJson('analyses/index.json', [...analyses.keys()]);
+}
+
+/** Monthly snapshot dates, ascending, ending today. */
+export function snapshotDates(months: number, today = new Date()): string[] {
+  const dates: string[] = [];
+  for (let i = months - 1; i >= 1; i--) {
+    const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - i, 1));
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  dates.push(today.toISOString().slice(0, 10));
+  return dates;
+}
+
+function newAnalysis(input: ProductInput, options: AnalysisOptions = {}, parent?: Analysis, focus?: Focus): Analysis {
+  return {
+    id: randomUUID().slice(0, 8),
+    createdAt: new Date().toISOString(),
+    input,
+    options: {
+      queryCount: options.queryCount ?? 24,
+      months: options.months ?? 12,
+      maxResults: options.maxResults ?? 10,
+    },
+    status: 'queued',
+    progress: { done: 0, total: 1, label: 'Queued' },
+    round: parent ? parent.round + 1 : 1,
+    parentId: parent?.id,
+    invites: parent?.invites ?? [],
+    sales: parent?.sales,
+    focus,
+  };
+}
+
+async function runAnalysis(a: Analysis) {
+  const step = (status: Analysis['status'], label: string) => {
+    a.status = status;
+    a.progress = { done: 0, total: 1, label };
+    save(a);
+  };
+  try {
+    step('profiling', 'Reading the product');
+    a.profile = await sim.buildProfile(a.input);
+
+    step('generating-queries', 'Writing the searches a buying agent would make');
+    const queries = await sim.generateQueries(a.profile, { count: a.options.queryCount, focus: a.focus });
+
+    step('searching', 'Searching Keenable across queries and dates');
+    let lastSave = 0;
+    a.simulation = await sim.runSimulation(a.profile, queries, {
+      dates: snapshotDates(a.options.months),
+      maxResults: a.options.maxResults,
+      focus: a.focus,
+      onProgress: (p) => {
+        a.progress = p;
+        if (Date.now() - lastSave > 1000) {
+          lastSave = Date.now();
+          analyses.set(a.id, a);
+        }
+      },
+    });
+
+    step('ranking', 'Classifying and ranking the sources');
+    a.ranking = await rank.rankSources(a.simulation, {
+      sales: a.sales,
+      onProgress: (p) => {
+        a.progress = p;
+      },
+    });
+
+    a.status = 'done';
+    a.progress = { done: 1, total: 1, label: 'Done' };
+    save(a);
+  } catch (e) {
+    a.status = 'error';
+    a.error = (e as Error).message;
+    save(a);
+    console.error(`[analysis ${a.id}]`, e);
+  }
+}
+
+/** you@example.com + "some-blog.com" -> you+some-blog-com@example.com */
+export function inviteAddress(inbox: string, domain: string): string {
+  const [local, host] = inbox.split('@');
+  const slug = domain.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${local.split('+')[0]}+${slug}@${host}`;
+}
+
+export const app = new Hono();
+
+app.onError((err, c) => {
+  console.error(err);
+  return c.json({ error: err.message }, 500);
+});
+
+app.get('/api/health', async (c) =>
+  c.json({
+    ok: true,
+    keenable: { key: Boolean(env('KEENABLE_API_KEY')), timeMachine: timeMachineStatus() },
+    llm: llmConfigured(),
+    creem: await creem.status().catch((e) => ({ configured: false, mode: 'test', error: (e as Error).message })),
+    inviteInbox: Boolean(env('INVITE_INBOX')),
+  }),
+);
+
+app.get('/api/analyses', (c) => {
+  const list: AnalysisSummary[] = [...analyses.values()]
+    .map((a) => ({ id: a.id, createdAt: a.createdAt, name: a.input.name, status: a.status, round: a.round, parentId: a.parentId }))
+    .sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  return c.json(list);
+});
+
+app.post('/api/analyses', async (c) => {
+  const body = (await c.req.json()) as { product?: ProductInput; options?: AnalysisOptions };
+  if (!body.product?.name || !body.product?.url) return c.json({ error: 'product.name and product.url are required' }, 400);
+  const a = newAnalysis(body.product, body.options);
+  save(a);
+  void runAnalysis(a);
+  return c.json({ id: a.id }, 201);
+});
+
+app.get('/api/analyses/:id', (c) => {
+  const a = analyses.get(c.req.param('id'));
+  return a ? c.json(a) : c.json({ error: 'not found' }, 404);
+});
+
+// Sends CREEM affiliate invitations for the chosen sources. Mail goes to INVITE_INBOX aliases.
+app.post('/api/analyses/:id/invites', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.ranking) return c.json({ error: 'analysis not found or not ranked yet' }, 404);
+  const { domains } = (await c.req.json()) as { domains: string[] };
+  const inbox = env('INVITE_INBOX');
+  if (!inbox) return c.json({ error: 'INVITE_INBOX is not set. Invitations go only to an inbox of ours.' }, 400);
+
+  const reqs: InviteRequest[] = [];
+  for (const domain of domains ?? []) {
+    const s = a.ranking.sources.find((x) => x.domain === domain);
+    if (!s?.offer) continue;
+    reqs.push({
+      domain,
+      name: s.metrics.partnerSignals?.ownerName ?? domain,
+      realContact: s.metrics.partnerSignals?.contactEmail ?? s.metrics.partnerSignals?.contactUrl,
+      sendTo: inviteAddress(inbox, domain),
+      offer: s.offer,
+    });
+  }
+  if (!reqs.length) return c.json({ error: 'none of these domains has an offer' }, 400);
+  const results = await creem.sendInvites(reqs);
+  const byDomain = new Map(a.invites.map((i) => [i.domain, i]));
+  for (const r of results) byDomain.set(r.domain, r);
+  a.invites = [...byDomain.values()];
+  save(a);
+  return c.json(results);
+});
+
+// Pulls invitation states and sales from CREEM, re-ranks with the sales evidence and computes the next focus.
+app.post('/api/analyses/:id/sync-sales', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.ranking || !a.simulation) return c.json({ error: 'analysis not found or not ranked yet' }, 404);
+  const [invites, sales] = await Promise.all([creem.listInvites(), creem.getSales()]);
+  const known = new Map(a.invites.map((i) => [i.domain, i]));
+  for (const i of invites) if (known.has(i.domain)) known.set(i.domain, { ...known.get(i.domain)!, ...i });
+  a.invites = [...known.values()];
+  a.sales = sales;
+  a.ranking = await rank.rankSources(a.simulation, { sales });
+  a.focus = rank.computeFocus(a.simulation, a.ranking, sales, a.round + 1);
+  save(a);
+  return c.json({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
+});
+
+// Starts the next round: the same product, steered by the focus learned from sales.
+app.post('/api/analyses/:id/rerun', (c) => {
+  const parent = analyses.get(c.req.param('id'));
+  if (!parent) return c.json({ error: 'not found' }, 404);
+  if (!parent.focus) return c.json({ error: 'no focus yet. Call sync-sales first.' }, 400);
+  const a = newAnalysis(parent.input, parent.options, parent, parent.focus);
+  save(a);
+  void runAnalysis(a);
+  return c.json({ id: a.id }, 201);
+});
+
+app.get('/api/creem/status', async (c) => c.json(await creem.status()));
+
+app.post('/api/creem/test-checkout', async (c) => {
+  const { affiliateCode } = (await c.req.json()) as { affiliateCode: string };
+  if (!affiliateCode) return c.json({ error: 'affiliateCode is required' }, 400);
+  return c.json(await creem.createTestCheckout(affiliateCode));
+});
+
+app.use('/*', serveStatic({ root: join(ROOT, 'src/web/public').replace(process.cwd(), '.') }));
+
+export function start(port = Number(env('PORT') ?? 3000)) {
+  return serve({ fetch: app.fetch, port }, (info) => {
+    console.log(`LIFO agent visibility on http://localhost:${info.port}`);
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) start();

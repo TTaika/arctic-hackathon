@@ -1,0 +1,409 @@
+// The contract. CONTRACT.md describes it; this file is the source of truth for shapes.
+// Only the leader edits this file.
+
+// ---------- product ----------
+
+export interface ProductInput {
+  name: string;
+  /** Homepage URL of the product. */
+  url: string;
+  /** Optional one-line hint from the customer. */
+  description?: string;
+  /** Optional known competitor names or domains. */
+  competitors?: string[];
+}
+
+export interface ProductProfile {
+  name: string;
+  /** Normalized with domainOf() from shared/domains.ts. */
+  domain: string;
+  oneLiner: string;
+  /** Plain category name, e.g. "privacy-friendly web analytics". */
+  category: string;
+  audience: string;
+  priceHint?: string;
+  useCases: string[];
+  competitors: { name: string; domain: string }[];
+  /** The customer's own domains: site, docs, status page, profiles it controls. */
+  ownedDomains: string[];
+}
+
+// ---------- simulation (src/sim) ----------
+
+export type QueryIntent = 'need' | 'use-case' | 'category' | 'comparison' | 'alternative' | 'budget' | 'brand';
+
+export interface SimQuery {
+  /** 'q01', 'q02', ... stable inside one simulation. */
+  id: string;
+  text: string;
+  intent: QueryIntent;
+  /** Short label shared by related queries, e.g. "GDPR compliance". Used by the sales feedback. */
+  topic: string;
+  /** Which kind of buying agent or buyer asks this. */
+  persona: string;
+  budget?: string;
+  detail: 'short' | 'detailed';
+  /** True when the query text names the customer's product. */
+  namesProduct: boolean;
+}
+
+/**
+ * How a search was made.
+ * - time-machine: Keenable Time Machine, the web as captured at `asOf`.
+ * - published-before: normal search limited to pages published before `asOf`. A weaker
+ *   stand-in used only when Time Machine is not enabled. Always say so in the UI.
+ * - live: normal search, today's index.
+ */
+export type SearchMethod = 'time-machine' | 'published-before' | 'live';
+
+export interface SearchHit {
+  /** 1 = first result. */
+  rank: number;
+  url: string;
+  /** domainOf(url). */
+  domain: string;
+  title: string;
+  snippet: string;
+  publishedAt?: string;
+  acquiredAt?: string;
+}
+
+export interface SearchRun {
+  queryId: string;
+  /** The simulated date, 'YYYY-MM-DD'. */
+  asOf: string;
+  method: SearchMethod;
+  hits: SearchHit[];
+  /** Set when the search failed. `hits` is then empty. */
+  error?: string;
+}
+
+export interface SimulationStats {
+  planned: number;
+  done: number;
+  failed: number;
+  /** Searches that worked but returned nothing. */
+  empty: number;
+  byMethod: Partial<Record<SearchMethod, number>>;
+}
+
+export interface Simulation {
+  profile: ProductProfile;
+  queries: SimQuery[];
+  /** Simulated dates, ascending, 'YYYY-MM-DD'. The last one is today. */
+  dates: string[];
+  /** One per (query, date). */
+  runs: SearchRun[];
+  stats: SimulationStats;
+  /** Honest remarks for the user, e.g. "Time Machine not enabled, used published-before". */
+  notes: string[];
+  /** The focus this simulation was steered by, if any. */
+  focus?: Focus;
+}
+
+export interface Progress {
+  done: number;
+  total: number;
+  label: string;
+}
+
+export interface SimApi {
+  buildProfile(input: ProductInput): Promise<ProductProfile>;
+  generateQueries(profile: ProductProfile, opts: { count: number; focus?: Focus }): Promise<SimQuery[]>;
+  runSimulation(
+    profile: ProductProfile,
+    queries: SimQuery[],
+    opts: { dates: string[]; maxResults: number; focus?: Focus; onProgress?: (p: Progress) => void },
+  ): Promise<Simulation>;
+}
+
+// ---------- ranking (src/rank) ----------
+
+/** owned: the customer can edit it. independent: could be a partner. out-of-reach: competitor or never a partner. */
+export type SourceClass = 'owned' | 'independent' | 'out-of-reach';
+
+export type SourceKind =
+  | 'blog'
+  | 'review-site'
+  | 'comparison-site'
+  | 'news'
+  | 'newsletter'
+  | 'forum'
+  | 'directory'
+  | 'video'
+  | 'vendor'
+  | 'docs'
+  | 'other';
+
+export type Trend = 'rising' | 'steady' | 'fading' | 'new' | 'one-off';
+
+/** One appearance of a source in one simulated search. */
+export interface SourceEvidence {
+  queryId: string;
+  queryText: string;
+  asOf: string;
+  rank: number;
+  url: string;
+  title: string;
+}
+
+export interface PartnerSignals {
+  /** A named person or company runs it. */
+  hasIdentifiableOwner: boolean;
+  ownerName?: string;
+  /** A real public contact address found on the site. Shown, never mailed in the demo. */
+  contactEmail?: string;
+  contactUrl?: string;
+  recommendsProducts: boolean;
+  usesAffiliateLinks: boolean;
+  /** True when the site already discloses commissions. */
+  disclosesAffiliation: boolean;
+  /** What the page fetch found, in a sentence. */
+  note: string;
+}
+
+export interface SalesEvidence {
+  clicks: number;
+  conversions: number;
+  earningsCents: number;
+  currency: string;
+  /** Always true while CREEM runs in test mode. The UI must label it. */
+  testData: boolean;
+}
+
+export interface SourceMetrics {
+  /** Number of (query, date) searches it appeared in. */
+  appearances: number;
+  /** Share of distinct queries it appeared in at least once, 0..1. */
+  reach: number;
+  queriesHit: number;
+  /** Mean rank when it appeared. */
+  avgRank: number;
+  bestRank: number;
+  /** 0..1, higher = nearer the top. */
+  position: number;
+  /** Share of simulated dates on which it appeared at least once, 0..1. */
+  persistence: number;
+  trend: Trend;
+  /** Appearances per date, same order as Simulation.dates. For sparklines and heatmaps. */
+  timeline: number[];
+  firstSeen: string;
+  lastSeen: string;
+  /** 0..1, does it write about the customer's category. */
+  relevance: number;
+  mentionsCustomer: boolean;
+  mentionsCompetitors: string[];
+  /** 0..1, could it realistically become an affiliate. */
+  partnerFit: number;
+  partnerSignals?: PartnerSignals;
+  sales?: SalesEvidence;
+}
+
+export interface ScoreFactor {
+  factor: 'reach' | 'position' | 'persistence' | 'relevance' | 'partnerFit' | 'sales' | string;
+  /** Weight, the weights of all factors sum to 1. */
+  weight: number;
+  /** Factor value 0..1. */
+  value: number;
+  /** weight * value * 100. */
+  points: number;
+  /** Plain-language sentence with the numbers behind it. */
+  explanation: string;
+}
+
+export type OfferTier = 'gold' | 'silver' | 'bronze';
+
+export interface Offer {
+  tier: OfferTier;
+  /** Suggested commission. CREEM sets the real rate on the program; this is advice to the marketer. */
+  commissionPct: number;
+  /** Why this tier, in plain language, following from the score factors. */
+  reasoning: string;
+}
+
+export interface RankedSource {
+  domain: string;
+  class: SourceClass;
+  classReason: string;
+  kind: SourceKind;
+  metrics: SourceMetrics;
+  /** 0..100. Only meaningful for independent sources. */
+  score: number;
+  breakdown: ScoreFactor[];
+  /** 2 to 4 plain-language sentences a marketer can read aloud. */
+  reasons: string[];
+  /** Every appearance, with the search and the date. */
+  evidence: SourceEvidence[];
+  topPages: { url: string; title: string; appearances: number }[];
+  /** Present for independent sources worth inviting. */
+  offer?: Offer;
+}
+
+export interface OwnedAdvice {
+  /** The customer's page, or '' when the advice is about a missing page. */
+  url: string;
+  issue: string;
+  advice: string;
+  /** The searches that show the problem. */
+  evidence: string[];
+}
+
+export interface Visibility {
+  /** Share of searches in which any owned domain appeared, 0..1. */
+  ownedShare: number;
+  /** Mean rank of the best owned hit in the searches where one appeared, null if none. */
+  avgOwnedRank: number | null;
+  byDate: { asOf: string; ownedShare: number }[];
+  byIntent: { intent: QueryIntent; ownedShare: number; searches: number }[];
+  /** Share of searches by class, for the "who do agents read" picture. */
+  byClass: Record<SourceClass, number>;
+  topCompetitors: { domain: string; share: number }[];
+  /** Two or three sentences. */
+  summary: string;
+}
+
+export interface RankingResult {
+  visibility: Visibility;
+  /** All sources, independent ones sorted by score descending first. */
+  sources: RankedSource[];
+  ownedAdvice: OwnedAdvice[];
+  /** The factor weights used, sum to 1. */
+  weights: Record<string, number>;
+  notes: string[];
+}
+
+/** Direction for the next simulation, learned from CREEM sales. */
+export interface Focus {
+  round: number;
+  /** Relative weights, 1 = neutral, above 1 = concentrate here. */
+  topics: Record<string, number>;
+  intents: Partial<Record<QueryIntent, number>>;
+  sourceKinds: Partial<Record<SourceKind, number>>;
+  /** Plain-language sentences: what changed and which sales caused it. */
+  reasons: string[];
+  basedOn: { domain: string; conversions: number; earningsCents: number }[];
+  testData: boolean;
+}
+
+export interface RankApi {
+  rankSources(
+    sim: Simulation,
+    opts?: { sales?: AffiliateSales[]; onProgress?: (p: Progress) => void },
+  ): Promise<RankingResult>;
+  /** Pure. Turns sales per source into direction for the next simulation. */
+  computeFocus(sim: Simulation, ranking: RankingResult, sales: AffiliateSales[], round: number): Focus;
+}
+
+// ---------- CREEM (src/creem) ----------
+
+export interface InviteRequest {
+  /** Source domain the invitation is for. */
+  domain: string;
+  /** Owner name if known, else the domain. */
+  name: string;
+  /** The source's real contact, for display only. */
+  realContact?: string;
+  /** The address CREEM mails. In the demo always an inbox of ours. */
+  sendTo: string;
+  offer: Offer;
+}
+
+export interface InviteResult {
+  domain: string;
+  sentTo: string;
+  inviteId?: string;
+  status: 'pending' | 'accepted' | 'canceled' | 'rejected' | 'duplicate' | 'failed';
+  mode: 'test' | 'live';
+  error?: string;
+  createdAt?: string;
+}
+
+export interface Commission {
+  id: string;
+  amountCents: number;
+  currency: string;
+  status: 'pending' | 'approved' | 'paid' | string;
+  /** CREEM transaction id of the sale. */
+  sale: string | null;
+  tier: number;
+  createdAt: string;
+}
+
+export interface AffiliateSales {
+  affiliateId: string;
+  email: string;
+  name: string;
+  /** Source domain, mapped back from the invitation address. */
+  domain?: string;
+  status: string;
+  referralCode: string;
+  referralLink: string;
+  clicks: number;
+  conversions: number;
+  earningsCents: number;
+  currency: string;
+  commissions: Commission[];
+  testData: boolean;
+}
+
+export interface CreemStatus {
+  configured: boolean;
+  mode: 'test' | 'live';
+  /** The demo product sold through CREEM, if set up. */
+  product?: { id: string; name: string; priceCents: number; currency: string };
+  error?: string;
+}
+
+export interface CreemApi {
+  status(): Promise<CreemStatus>;
+  sendInvites(reqs: InviteRequest[]): Promise<InviteResult[]>;
+  /** Current state of all invitations in CREEM, mapped to source domains where possible. */
+  listInvites(): Promise<InviteResult[]>;
+  /** Affiliates with clicks, conversions, earnings and commissions. The sales signal. */
+  getSales(): Promise<AffiliateSales[]>;
+  /** A CREEM checkout for the demo product carrying the affiliate's code. Test mode only. */
+  createTestCheckout(affiliateCode: string): Promise<{ checkoutUrl: string; mode: 'test' | 'live' }>;
+}
+
+// ---------- analysis (src/main.ts, HTTP API) ----------
+
+export type AnalysisStatus = 'queued' | 'profiling' | 'generating-queries' | 'searching' | 'ranking' | 'done' | 'error';
+
+export interface AnalysisOptions {
+  /** Number of queries, default 24. */
+  queryCount?: number;
+  /** Number of monthly snapshots back from today, default 12. */
+  months?: number;
+  /** Results per search, default 10. */
+  maxResults?: number;
+}
+
+export interface Analysis {
+  id: string;
+  createdAt: string;
+  input: ProductInput;
+  options: Required<AnalysisOptions>;
+  status: AnalysisStatus;
+  progress: Progress;
+  error?: string;
+  /** Round 1 is the first run. A rerun steered by sales is round 2, and so on. */
+  round: number;
+  /** The analysis this one was rerun from. */
+  parentId?: string;
+  profile?: ProductProfile;
+  simulation?: Simulation;
+  ranking?: RankingResult;
+  invites: InviteResult[];
+  sales?: AffiliateSales[];
+  /** Direction learned from sales, to steer the next round. */
+  focus?: Focus;
+}
+
+export interface AnalysisSummary {
+  id: string;
+  createdAt: string;
+  name: string;
+  status: AnalysisStatus;
+  round: number;
+  parentId?: string;
+}

@@ -1,17 +1,63 @@
 # Contract
 
-Version: v0
+Version: v1
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
 ## Types
 
-(none yet)
+All shapes live in `shared/types.ts`. That file is the source of truth; this page explains it.
+
+## Shared code (leader-owned, import it, do not copy it)
+
+| File | Gives you |
+|---|---|
+| `shared/env.ts` | Loads `.env` (also from a worktree). `env()`, `requireEnv()`. Import it first in every entry file. |
+| `shared/keenable.ts` | `search(query, {asOf?, maxResults?})`, `fetchPages(urls, {maxChars?})`, `timeMachineStatus()`. Cached, rate limited, retries. |
+| `shared/llm.ts` | `askJson<T>({system?, prompt, model?})`, `askText()`. Cached, 6 at a time. |
+| `shared/domains.ts` | `domainOf(url)`, `sameSite(a, b)`. The only way to turn a URL into a source. |
+| `shared/cache.ts` | `cached()`, `limiter()`, `readJson()`, `writeJson()` under `data/` (gitignored). |
+
+`search()` with `asOf` uses Keenable Time Machine. If the key lacks the feature it falls back to
+a normal search with `published_before` and returns `method: 'published-before'`. Every caller
+keeps the method and the UI shows it.
+
+## Sector functions
+
+Each sector exports exactly these from its `index.ts`. `src/main.ts` calls nothing else.
+
+| Sector | Folder | Interface | Functions |
+|---|---|---|---|
+| Simulation | `src/sim/` | `SimApi` | `buildProfile`, `generateQueries`, `runSimulation` |
+| Ranking | `src/rank/` | `RankApi` | `rankSources`, `computeFocus` |
+| CREEM | `src/creem/` | `CreemApi` | `status`, `sendInvites`, `listInvites`, `getSales`, `createTestCheckout` |
+| UI | `src/web/public/` | static files | Served at `/`. No build step, no CDN at run time. |
 
 ## Endpoints
 
-(none yet)
+JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx status.
+
+| Method and path | Body | Returns |
+|---|---|---|
+| `GET /api/health` | | `{ ok, keenable: {key, timeMachine}, llm, creem: CreemStatus, inviteInbox }` |
+| `GET /api/analyses` | | `AnalysisSummary[]`, newest first |
+| `POST /api/analyses` | `{ product: ProductInput, options?: AnalysisOptions }` | `201 { id }`. The run continues in the background. |
+| `GET /api/analyses/:id` | | `Analysis`. Poll it once a second while `status` is not `done` or `error`. |
+| `POST /api/analyses/:id/invites` | `{ domains: string[] }` | `InviteResult[]`. Sends CREEM invitations to aliases of `INVITE_INBOX`. |
+| `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. Reads CREEM, re-ranks with sales, computes the focus. |
+| `POST /api/analyses/:id/rerun` | | `201 { id }` of the next round, steered by the parent's `focus`. |
+| `GET /api/creem/status` | | `CreemStatus` |
+| `POST /api/creem/test-checkout` | `{ affiliateCode }` | `{ checkoutUrl, mode }` |
+
+## Rules that bind every sector
+
+- Show only real results. No invented sources, numbers or sales. An empty result is shown as empty.
+- CREEM runs in test mode. Everything that comes from it carries `testData: true` and the UI labels it.
+- Invitations go only to aliases of `INVITE_INBOX`. A source's real contact is displayed, never mailed.
+- Affiliate relationships are disclosed. No text suggests hiding a commission.
+- Unit tests make no network calls. Scripts that hit real APIs go in `src/<part>/scripts/`.
 
 ## Changelog
 
+- v1: first full contract: types, shared code, sector functions, endpoints.
 - v0: empty template

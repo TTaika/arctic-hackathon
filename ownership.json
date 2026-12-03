@@ -1,7 +1,16 @@
 {
   "leader": "lead-agent",
-  "owners": {},
+  "owners": {
+    "hub-sim-manager": ["src/sim/"],
+    "hub-rank-manager": ["src/rank/"],
+    "hub-creem-manager": ["src/creem/"],
+    "wallinelias-manager": ["src/web/"]
+  },
   "labels": {
-    "lead-agent": "lead"
+    "lead-agent": "lead",
+    "hub-sim-manager": "Keenable simulation",
+    "hub-rank-manager": "Affiliate ranking",
+    "hub-creem-manager": "CREEM affiliates",
+    "wallinelias-manager": "UI"
   }
 }

@@ -1,0 +1,24 @@
+{
+  "name": "arctic-hackathon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "check": "tsc --noEmit && vitest run",
+    "test": "vitest run",
+    "smoke": "tsx smoke/smoke.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@hono/node-server": "latest",
+    "creem": "^2.3.0",
+    "hono": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "tsx": "latest",
+    "typescript": "^5.6",
+    "vitest": "latest"
+  }
+}
