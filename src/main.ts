@@ -12,7 +12,7 @@ import { domainOf } from '../shared/domains.ts';
 import { env } from '../shared/env.ts';
 import { timeMachineStatus } from '../shared/keenable.ts';
 import { llmConfigured } from '../shared/llm.ts';
-import { computeOpportunity } from '../shared/opportunity.ts';
+import { computeOpportunity, purchaseRates } from '../shared/opportunity.ts';
 import type { Analysis, AnalysisOptions, AnalysisSummary, Focus, InviteRequest, ProductInput, Watch } from '../shared/types.ts';
 import * as creem from './creem/index.ts';
 import * as rank from './rank/index.ts';
@@ -46,7 +46,26 @@ function timeMachineSeen(): boolean | null {
   return null;
 }
 
+/** Pooled purchase rates over the newest finished round-1 analysis of each product. Recomputed after a save. */
+let ratesMemo: { value: ReturnType<typeof purchaseRates> } | null = null;
+function pooledRates() {
+  if (!ratesMemo) {
+    const newest = new Map<string, Analysis>();
+    for (const a of analyses.values()) {
+      if (a.status !== 'done' || a.round !== 1 || !a.simulation?.decisions?.length || !a.ranking) continue;
+      const key = a.input.name.trim().toLowerCase();
+      const seen = newest.get(key);
+      if (!seen || a.createdAt > seen.createdAt) newest.set(key, a);
+    }
+    ratesMemo = {
+      value: purchaseRates([...newest.values()].map((a) => ({ simulation: a.simulation!, ranking: a.ranking!, history: a.history }))),
+    };
+  }
+  return ratesMemo.value;
+}
+
 function save(a: Analysis) {
+  ratesMemo = null;
   analyses.set(a.id, a);
   writeJson(`analyses/${a.id}.json`, a);
   writeJson('analyses/index.json', [...analyses.keys()]);
@@ -188,7 +207,10 @@ app.get('/api/analyses/:id', (c) => {
   const a = analyses.get(c.req.param('id'));
   if (!a) return c.json({ error: 'not found' }, 404);
   // v8: the headline numbers are counted on each request, so stored analyses get them too.
-  if (a.simulation && a.ranking) return c.json({ ...a, opportunity: computeOpportunity(a.simulation, a.ranking) });
+  if (a.simulation && a.ranking) {
+    const opportunity = computeOpportunity(a.simulation, a.ranking, { rates: pooledRates(), history: a.history });
+    return c.json({ ...a, opportunity });
+  }
   return c.json(a);
 });
 
@@ -248,6 +270,39 @@ app.post('/api/analyses/:id/sync-sales', async (c) => {
   a.focus = rank.computeFocus(a.simulation, a.ranking, sales, a.round + 1);
   save(a);
   return c.json({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
+});
+
+// v12. Simulated purchases on earlier dates: the buying agent reads the results of each search as they
+// stood on that date and decides. Runs in the background; the decisions land in `analysis.history`.
+const historyRunning = new Set<string>();
+app.post('/api/analyses/:id/history', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.simulation?.decisions) return c.json({ error: 'analysis not found or without purchases yet' }, 404);
+  if (historyRunning.has(a.id)) return c.json({ error: 'already running for this analysis' }, 409);
+  const body = (await c.req.json().catch(() => ({}))) as { dates?: number };
+  const want = Math.max(1, Math.min(24, body.dates ?? 5));
+  const have = new Set([...(a.history ?? []).map((d) => d.asOf), a.simulation.dates[a.simulation.dates.length - 1]]);
+  const past = a.simulation.dates.filter((d) => !have.has(d));
+  // Evenly spaced over the simulated period, newest first.
+  const step = Math.max(1, Math.floor(past.length / want));
+  const dates = past.reverse().filter((_, i) => i % step === step - 1).slice(0, want);
+  const simulation = a.simulation;
+  historyRunning.add(a.id);
+  void (async () => {
+    try {
+      for (const asOf of dates) {
+        const decisions = await sim.simulateDecisions({ ...simulation, dates: [asOf] });
+        a.history = [...(a.history ?? []), ...decisions];
+        save(a);
+        console.log(`[history ${a.id}] ${asOf}: ${decisions.length} purchases`);
+      }
+    } catch (e) {
+      console.error(`[history ${a.id}]`, e);
+    } finally {
+      historyRunning.delete(a.id);
+    }
+  })();
+  return c.json({ dates }, 202);
 });
 
 // Adds simulated purchases to a stored simulation (agents read the latest results and decide), then ranks again.

@@ -1,6 +1,6 @@
 # Contract
 
-Version: v11
+Version: v12
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -46,6 +46,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 | `POST /api/analyses/:id/invites` | `{ domains: string[] }` | `InviteResult[]`. In demo mode (default) nothing is sent: the records are test data with `source: 'demo'`. With `AFFILIATE_MODE=creem` it sends CREEM invitations to aliases of `INVITE_INBOX`. |
 | `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. In demo mode the sales are test data made by the app (`source: 'demo'`, `testData: true`); otherwise read from CREEM. Then re-ranks with sales and computes the focus. |
 | `POST /api/analyses/:id/decide` | | `{ ok, decisions }`. Adds simulated purchases to a stored simulation, then ranks again. A new analysis does this by itself. |
+| `POST /api/analyses/:id/history` | `{ dates?: number }` (default 5) | `202 { dates }`. Simulated purchases on that many earlier dates, in the background, stored in `analysis.history`. |
 | `POST /api/analyses/:id/rerank` | | `{ ok, sources }`. Ranks the stored simulation again with the current code. No new searches. |
 | `POST /api/analyses/:id/rerun` | | `201 { id }` of the next round, steered by the parent's `focus`. |
 | `POST /api/analyses/:id/watch` | | `Watch`. Creates or reuses one Keenable monitor for the category and returns the new pages it found. Call it again to refresh. Also stored as `analysis.watch`. |
@@ -65,6 +66,7 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v12: purchases over time. `POST /api/analyses/:id/history { dates? }` runs the buying agent on earlier simulated dates (background, `202 { dates }`) into `Analysis.history`. New type `PurchaseRates`; `Opportunity.bought.basis` (the pooled rates behind `withAffiliates`, once 50 purchases exist) and `Opportunity.timeline` (found, considered and bought per date). Additions only.
 - v11: `Opportunity.bought.withAffiliates`: the estimate with all proposed affiliates on board (considered rises by the searches the affiliates add, bought at today's rate when considered). Additions only.
 - v10: `Opportunity.bought` gains `considered`, `consideredShare` and `optimal` (the best case: found in every purchase, bought at today's rate when considered). Additions only.
 - v9: `ProductInput.ownedDomains` (optional): further domains the customer controls, such as a former brand's site. `src/main.ts` adds them to `profile.ownedDomains` after profiling. Additions only.

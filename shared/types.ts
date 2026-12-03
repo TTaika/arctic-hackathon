@@ -523,6 +523,12 @@ export interface Opportunity {
      * Absent when `considered` is 0.
      */
     withAffiliates?: { considered: number; consideredShare: number; bought: number; boughtShare: number };
+    /**
+     * v12. Set when `withAffiliates` rests on rates measured over many simulated purchases (all
+     * analysed products, all simulated dates) instead of this product's own few: how often the
+     * agent bought or weighed a product when one of its own pages was in the results, and when not.
+     */
+    basis?: PurchaseRates;
     /** Purchases in which the agent never weighed the customer's product: it did not find it. */
     notConsidered: number;
     notConsideredShare: number;
@@ -530,6 +536,11 @@ export interface Opportunity {
     reachable: number;
     reachableShare: number;
   };
+  /**
+   * v12. One row per simulated date that has purchases: how visible the product was to the buying
+   * agent and what it did. Present when purchases exist on two or more dates.
+   */
+  timeline?: { asOf: string; purchases: number; foundShare: number; consideredShare: number; boughtShare: number }[];
   /** Sources with an offer, best score first. */
   best: {
     domain: string;
@@ -542,6 +553,16 @@ export interface Opportunity {
     addedSearches: number;
     addedShare: number;
   }[];
+}
+
+/** v12. Measured over simulated purchases on searches that do not name the product. Shares 0..1. */
+export interface PurchaseRates {
+  purchases: number;
+  products: number;
+  boughtWhenFound: number;
+  boughtWhenNotFound: number;
+  consideredWhenFound: number;
+  consideredWhenNotFound: number;
 }
 
 export interface Analysis {
@@ -567,6 +588,8 @@ export interface Analysis {
   watch?: Watch;
   /** v7. How this analysis got its invitations and sales. 'demo' = test data made by the app. */
   affiliateMode?: DataSource;
+  /** v12. Simulated purchases on earlier dates, added by POST /api/analyses/:id/history. */
+  history?: AgentDecision[];
   /** v8. Added by GET /api/analyses/:id once the ranking exists. Not stored. */
   opportunity?: Opportunity;
 }

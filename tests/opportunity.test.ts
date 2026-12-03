@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeOpportunity } from '../shared/opportunity.ts';
+import { computeOpportunity, purchaseRates } from '../shared/opportunity.ts';
 import type { RankingResult, Simulation } from '../shared/types.ts';
 
 const hit = (rank: number, domain: string) => ({ rank, url: `https://${domain}/p`, domain, title: '', snippet: '' });
@@ -63,3 +63,52 @@ describe('computeOpportunity', () => {
     expect(empty.bought).toBeUndefined();
   });
 });
+
+describe('purchaseRates and the pooled estimate', () => {
+  // Purchases outside searches that name the product: q01 on 2026-01-01 (blog.com, no own page): not
+  // bought, not weighed; q01 without a date here falls back to "not found".
+  const history = [
+    { queryId: 'q01', asOf: '2026-02-01', readUrls: [], customerChosen: false, customerConsidered: true },
+    { queryId: 'q02', asOf: '2026-01-01', readUrls: [], customerChosen: true, customerConsidered: true },
+  ] as never;
+
+  it('pools purchases by whether an own page was in the results; searches naming the product are left out', () => {
+    const withOwn = {
+      ...sim,
+      queries: [{ id: 'q01', namesProduct: false }, { id: 'q02', namesProduct: false }],
+      decisions: [
+        { queryId: 'q01', asOf: '2026-01-01', readUrls: [], customerChosen: false, customerConsidered: false },
+        { queryId: 'q02', asOf: '2026-01-01', readUrls: [], customerChosen: true, customerConsidered: true },
+      ],
+    } as never;
+    const r = purchaseRates([{ simulation: withOwn, ranking, history }]);
+    // found: q02 on 2026-01-01 twice (bought both). not found: q01 on 01-01 and on 02-01 (0 bought, 1 weighed).
+    expect(r).toEqual({ purchases: 4, products: 1, boughtWhenFound: 1, boughtWhenNotFound: 0, consideredWhenFound: 1, consideredWhenNotFound: 0.5 });
+  });
+
+  it('returns undefined when one side has no purchases', () => {
+    expect(purchaseRates([])).toBeUndefined();
+  });
+
+  it('uses pooled rates only from 50 purchases on, and never lets bought exceed considered', () => {
+    const few = { purchases: 10, products: 1, boughtWhenFound: 0.4, boughtWhenNotFound: 0.1, consideredWhenFound: 0.8, consideredWhenNotFound: 0.2 };
+    expect(computeOpportunity(sim, ranking, { rates: few }).bought?.basis).toBeUndefined();
+    const many = { ...few, purchases: 200, products: 9 };
+    const o = computeOpportunity(sim, ranking, { rates: many });
+    // Today: bought 0.5, weighed 0.5. The affiliates add 0.25 of searches.
+    expect(o.bought?.basis).toEqual(many);
+    expect(o.bought?.withAffiliates?.consideredShare).toBeCloseTo(0.5 + 0.25 * 0.6);
+    expect(o.bought?.withAffiliates?.boughtShare).toBeCloseTo(0.5 + 0.25 * 0.3);
+  });
+
+  it('gives a timeline when purchases exist on two or more dates', () => {
+    const dated = { ...sim, decisions: (sim.decisions as never[]).map((d: object) => ({ ...d, asOf: '2026-01-01' })) } as never;
+    expect(computeOpportunity(dated, ranking).timeline).toBeUndefined();
+    const t = computeOpportunity(dated, ranking, { history: [{ queryId: 'q01', asOf: '2026-02-01', readUrls: [], customerChosen: true, customerConsidered: true }] as never }).timeline;
+    expect(t?.map((x) => [x.asOf, x.purchases, x.boughtShare])).toEqual([
+      ['2026-01-01', 2, 0.5],
+      ['2026-02-01', 1, 1],
+    ]);
+  });
+});
+

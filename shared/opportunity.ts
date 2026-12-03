@@ -1,14 +1,72 @@
-import type { Opportunity, RankingResult, Simulation, SourceClass } from './types.ts';
+import type { AgentDecision, Opportunity, PurchaseRates, RankingResult, Simulation, SourceClass } from './types.ts';
 import { domainOf, registrable } from './domains.ts';
 
 const share = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+
+interface Stored {
+  simulation: Simulation;
+  ranking: RankingResult;
+  history?: AgentDecision[];
+}
+
+/** Every simulated purchase on a search that does not name the product, with what the agent saw. */
+function purchases(a: Stored): { asOf: string; found: boolean; considered: boolean; bought: boolean }[] {
+  const owned = new Set(a.ranking.sources.filter((s) => s.class === 'owned').map((s) => s.domain));
+  const isOwned = (domain: string) => owned.has(domain) || owned.has(registrable(domain));
+  const named = new Set(a.simulation.queries.filter((q) => q.namesProduct).map((q) => q.id));
+  const runs = new Map(a.simulation.runs.map((r) => [`${r.queryId} ${r.asOf}`, r]));
+  return [...(a.simulation.decisions ?? []), ...(a.history ?? [])]
+    .filter((d) => !named.has(d.queryId))
+    .map((d) => ({
+      asOf: d.asOf,
+      found: (runs.get(`${d.queryId} ${d.asOf}`)?.hits ?? []).some((h) => isOwned(h.domain)),
+      considered: d.customerChosen || d.customerConsidered,
+      bought: d.customerChosen,
+    }));
+}
+
+/**
+ * How often the buying agent bought or weighed a product when one of the product's own pages was
+ * in its search results, and when none was. Pooled over the given analyses (one per product).
+ */
+export function purchaseRates(analyses: Stored[]): PurchaseRates | undefined {
+  let products = 0;
+  const found = { n: 0, bought: 0, considered: 0 };
+  const missing = { n: 0, bought: 0, considered: 0 };
+  for (const a of analyses) {
+    const rows = purchases(a);
+    if (rows.length) products++;
+    for (const r of rows) {
+      const t = r.found ? found : missing;
+      t.n++;
+      if (r.bought) t.bought++;
+      if (r.considered) t.considered++;
+    }
+  }
+  if (!found.n || !missing.n) return undefined;
+  return {
+    purchases: found.n + missing.n,
+    products,
+    boughtWhenFound: found.bought / found.n,
+    boughtWhenNotFound: missing.bought / missing.n,
+    consideredWhenFound: found.considered / found.n,
+    consideredWhenNotFound: missing.considered / missing.n,
+  };
+}
+
+/** Below this many pooled purchases the product's own rate is used instead. */
+const MIN_POOLED = 50;
 
 /**
  * The headline numbers of an analysis. Everything is counted from stored searches, decisions and
  * the ranking. "With affiliates" means: searches where an own page or a page of a source with an
  * offer was in the results. That is an upper bound on reach, not a sales forecast.
  */
-export function computeOpportunity(sim: Simulation, ranking: RankingResult): Opportunity {
+export function computeOpportunity(
+  sim: Simulation,
+  ranking: RankingResult,
+  extra: { rates?: PurchaseRates; history?: AgentDecision[] } = {},
+): Opportunity {
   const classOf = new Map<string, SourceClass>();
   const offered = new Set<string>();
   for (const s of ranking.sources) {
@@ -106,7 +164,16 @@ export function computeOpportunity(sim: Simulation, ranking: RankingResult): Opp
     const winRate = share(won, considered);
     const total = decisions.length;
     const gain = Math.max(0, out.found.withAffiliatesShare - out.found.nowShare);
-    const consideredWith = Math.min(1, share(considered, total) + gain);
+    // With enough pooled purchases: each search the affiliates add is worth the measured difference
+    // between "own page in the results" and "no own page". Otherwise the product's own few purchases.
+    const rates = extra.rates && extra.rates.purchases >= MIN_POOLED ? extra.rates : undefined;
+    const consideredWith = Math.min(
+      1,
+      share(considered, total) + gain * (rates ? Math.max(0, rates.consideredWhenFound - rates.consideredWhenNotFound) : 1),
+    );
+    const boughtWith = rates
+      ? Math.min(consideredWith, share(won, total) + gain * Math.max(0, rates.boughtWhenFound - rates.boughtWhenNotFound))
+      : consideredWith * winRate;
     out.bought = {
       total: decisions.length,
       now: won,
@@ -122,15 +189,37 @@ export function computeOpportunity(sim: Simulation, ranking: RankingResult): Opp
           ? {
               considered: Math.round(total * consideredWith),
               consideredShare: consideredWith,
-              bought: Math.round(total * consideredWith * winRate),
-              boughtShare: consideredWith * winRate,
+              bought: Math.round(total * boughtWith),
+              boughtShare: boughtWith,
             }
           : undefined,
+      basis: rates,
       notConsidered,
       notConsideredShare: share(notConsidered, decisions.length),
       reachable,
       reachableShare: share(reachable, decisions.length),
     };
+  }
+
+  const byDate = new Map<string, { n: number; found: number; considered: number; bought: number }>();
+  for (const r of purchases({ simulation: sim, ranking, history: extra.history })) {
+    const t = byDate.get(r.asOf) ?? { n: 0, found: 0, considered: 0, bought: 0 };
+    t.n++;
+    if (r.found) t.found++;
+    if (r.considered) t.considered++;
+    if (r.bought) t.bought++;
+    byDate.set(r.asOf, t);
+  }
+  if (byDate.size >= 2) {
+    out.timeline = [...byDate.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([asOf, t]) => ({
+        asOf,
+        purchases: t.n,
+        foundShare: share(t.found, t.n),
+        consideredShare: share(t.considered, t.n),
+        boughtShare: share(t.bought, t.n),
+      }));
   }
   return out;
 }
