@@ -30,7 +30,7 @@ export function createMockApi(variant) {
     const sales = withSales ? makeSales() : undefined;
     const focus = withSales ? makeFocus(round, sales) : undefined;
     const sim = thinData
-      ? buildSimulation({ queryCount: 8, sourceDomains: THIN_DOMAINS, density: 0.4, method: 'published-before', seed: 11 })
+      ? buildSimulation({ queryCount: 8, sourceDomains: THIN_DOMAINS, density: 0.4, method: 'published-before', seed: 11, decisionLimit: 3, customerWins: false })
       : buildSimulation({ focus: round > 1 ? parentFocus || makeFocus(round, makeSales()) : undefined, seed: round > 1 ? 9 : 7 });
     const ranking = rankSources(sim, sales);
     if (thinData) {
@@ -262,6 +262,43 @@ export function createMockApi(variant) {
       w.pages = [...added, ...w.pages];
       w.checkedAt = now.toISOString();
       return clone(w);
+    },
+
+    outreach: async (id, domain) => {
+      await delay(600);
+      if (errorVariant) throw new Error('Could not draft the message: the writing service did not answer (mock error). Try again.');
+      const a = lookup(id).analysis;
+      const src = a.ranking && a.ranking.sources.find((s) => s.domain === domain);
+      if (!src) throw new Error(`${domain} is not a source in this analysis`);
+      const m = src.metrics;
+      const owner = (m.partnerSignals && m.partnerSignals.ownerName) || 'there';
+      const cited = m.citedIn ? ` Simulated buying agents cited it in ${m.citedIn} purchase decisions.` : '';
+      const page = (src.topPages[0] && src.topPages[0].title) || domain;
+      const tier = src.offer ? `${src.offer.commissionPct}% commission on every sale (${src.offer.tier} tier)` : 'a commission on every sale';
+      return {
+        domain,
+        subject: `Partnership offer for ${domain}: ${a.input.name}`,
+        body: [
+          `Hi ${owner},`,
+          '',
+          `We run ${a.input.name} and found ${domain} while testing what AI buying agents read before they recommend a tool. Your page "${page}" appeared in ${m.queriesHit} of ${a.simulation.queries.length} questions we simulated, at an average rank of ${m.avgRank}.${cited}`,
+          '',
+          `We would like to offer you ${tier} through a CREEM referral link, in test mode first. You would get a personal referral code and can see clicks and sales in CREEM.`,
+          '',
+          'One request: if you accept, please state the commission on the page, so readers and the agents that read it know the recommendation is paid.',
+          '',
+          'If this is not for you, no problem. Just reply and we will not write again.',
+          '',
+          'Best regards,',
+          `The ${a.input.name} team`,
+        ].join('\n'),
+      };
+    },
+
+    subscribeCheckout: async () => {
+      await delay(300);
+      if (errorVariant) throw new Error('CREEM did not answer (mock error): the checkout could not be created. Try again.');
+      return { checkoutUrl: 'https://www.creem.io/test/checkout/mock', mode: 'test' };
     },
 
     creemStatus,
