@@ -21,6 +21,102 @@ export function positionOf(rank: number): number {
   return Math.min(1, Math.max(0, (11 - rank) / 10));
 }
 
+/** A source absent from this many of the latest simulated dates is no longer read by agents. */
+export const GONE_DATES = 3;
+
+/**
+ * True when the source appeared earlier but not on any of the last GONE_DATES dates. Needs more
+ * dates than that: with GONE_DATES or fewer, every source was seen within the window.
+ */
+export function isGone(timeline: number[]): boolean {
+  const n = timeline.length;
+  if (n <= GONE_DATES) return false;
+  return timeline.some((c) => c > 0) && timeline.slice(n - GONE_DATES).every((c) => c === 0);
+}
+
+/** Half-life of a date's weight in recency-weighted persistence, in days (about 6 months). */
+export const RECENCY_HALF_LIFE_DAYS = 182;
+
+/**
+ * Weight of each simulated date, newest = 1, halving every RECENCY_HALF_LIFE_DAYS. Dates that do
+ * not parse are treated as one month apart.
+ */
+export function recencyWeights(dates: string[]): number[] {
+  const n = dates.length;
+  const t = dates.map((d) => Date.parse(d));
+  const ok = t.every((x) => Number.isFinite(x));
+  return dates.map((_, i) => {
+    const ageDays = ok ? (t[n - 1]! - t[i]!) / 86_400_000 : (n - 1 - i) * (365 / 12);
+    return Math.pow(0.5, Math.max(0, ageDays) / RECENCY_HALF_LIFE_DAYS);
+  });
+}
+
+/** Share of the recency-weighted dates on which the timeline shows the source, 0..1. */
+export function recentPersistence(timeline: number[], weights: number[]): number {
+  if (weights.length !== timeline.length || weights.length === 0) {
+    return timeline.length ? timeline.filter((c) => c > 0).length / timeline.length : 0;
+  }
+  const total = sum(weights);
+  return total > 0 ? sum(timeline.map((c, i) => (c > 0 ? weights[i]! : 0))) / total : 0;
+}
+
+/** Independent sources considered for the turnover note: the most-seen ones. */
+export const TURNOVER_TOP = 15;
+
+/**
+ * One plain sentence when many of the most-seen independent sources stop appearing at the same date
+ * boundary, with the numbers and dates; undefined when nothing like that happened. `sources` are
+ * the independent aggregates (timelines aligned to `dates`).
+ */
+export function turnoverNote(dates: string[], sources: { metrics: { appearances: number; timeline: number[] } }[]): string | undefined {
+  const n = dates.length;
+  if (n < 2 || sources.length === 0) return undefined;
+  const first = (tl: number[]) => tl.findIndex((c) => c > 0);
+  const last = (tl: number[]) => tl.length - 1 - [...tl].reverse().findIndex((c) => c > 0);
+  const top = [...sources].sort((a, b) => b.metrics.appearances - a.metrics.appearances).slice(0, TURNOVER_TOP);
+  let best: { b: number; stopped: number; arrived: number } | undefined;
+  for (let b = 1; b < n; b++) {
+    const stopped = top.filter((s) => s.metrics.timeline.some((c) => c > 0) && last(s.metrics.timeline) === b - 1).length;
+    if (stopped === 0) continue;
+    // New arrivals: first seen at this date and among the most-seen sources from then on.
+    const after = [...sources]
+      .map((s) => ({ s, count: sum(s.metrics.timeline.slice(b)) }))
+      .filter((x) => x.count > 0)
+      .sort((x, y) => y.count - x.count)
+      .slice(0, TURNOVER_TOP);
+    const arrived = after.filter((x) => first(x.s.metrics.timeline) === b).length;
+    if (!best || stopped > best.stopped || (stopped === best.stopped && arrived > best.arrived)) best = { b, stopped, arrived };
+  }
+  if (!best || best.stopped < 3 || best.stopped < top.length / 4) return undefined;
+  const between = `Between ${dateWords(dates[best.b - 1]!, dates[best.b]!)}`;
+  const took = best.arrived
+    ? ` and ${best.arrived} new ${best.arrived === 1 ? 'one' : 'ones'} took their place`
+    : '';
+  return (
+    `${between}, ${best.stopped} of the ${top.length} most-seen independent sources stopped appearing${took}. ` +
+    'One search date is a weak basis: the picture agents see can turn over within a month.'
+  );
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "April 2026", or the date itself when it does not parse as YYYY-MM. */
+export function monthYear(date: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(date);
+  const mi = m ? Number(m[2]) - 1 : -1;
+  return m && mi >= 0 && mi < 12 ? `${MONTHS[mi]} ${m[1]}` : date;
+}
+
+/** "April and May 2026", "December 2025 and January 2026", or the two dates as they are. */
+function dateWords(a: string, b: string): string {
+  const ma = monthYear(a);
+  const mb = monthYear(b);
+  if (ma === a || mb === b || ma === mb) return `${a} and ${b}`;
+  const [monA, yA] = ma.split(' ');
+  const [, yB] = mb.split(' ');
+  return yA === yB ? `${monA} and ${mb}` : `${ma} and ${mb}`;
+}
+
 /**
  * Trend of a per-date appearance timeline (oldest first). Rules, applied in order:
  * 1. one-off: appears on at most one date.
@@ -31,10 +127,12 @@ export function positionOf(rank: number): number {
  *    - fading: a >= 1.5 * b and a - b >= 2
  *    The absolute gap of 2 keeps one stray appearance from flipping the label.
  * 4. steady: anything else.
+ * Before all of these: a source that is gone (see isGone) is fading.
  */
 export function trendOf(timeline: number[]): Trend {
   const n = timeline.length;
   const active = timeline.map((c, i) => (c > 0 ? i : -1)).filter((i) => i >= 0);
+  if (isGone(timeline)) return 'fading';
   if (active.length <= 1) return 'one-off';
   const lastThirdStart = n - Math.ceil(n / 3);
   if (active[0] >= lastThirdStart) return 'new';
@@ -93,6 +191,7 @@ export const aggregate: AggregateFn = (sim) => {
     queries: sim.queries.length,
     dates: sim.dates.length,
     gapSearches,
+    dateList: [...sim.dates],
   };
   // v4: simulated purchases. Without decisions nothing below adds a field.
   const decisionCount = decisionsOf(sim).length;

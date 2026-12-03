@@ -61,11 +61,17 @@ export const computeFocus: RankApi['computeFocus'] = (sim, ranking, sales, round
     const w = share(ev);
     const source = ranking.sources.find((s) => s.domain === domain);
     const queryIds = source ? source.evidence.map((e) => e.queryId) : appearancesInRuns(sim, domain);
-    const qs = queryIds.map((id) => queryById.get(id)).filter((q): q is SimQuery => Boolean(q));
+    const all = queryIds.map((id) => queryById.get(id)).filter((q): q is SimQuery => Boolean(q));
+    // A buyer who searches the product's name has already found it: brand searches give no direction.
+    const qs = all.filter((q) => !isBrand(q));
     const salesText = `${ev.conversions} ${plural(ev.conversions, 'sale', 'sales')} worth ${money(ev.earningsCents, ev.currency)}${salesTag(ev)}`;
 
-    if (qs.length === 0) {
+    if (all.length === 0) {
       reasons.push(`${domain} brought ${salesText}, but it never appeared in the simulated searches, so it does not move the focus.`);
+      continue;
+    }
+    if (qs.length === 0) {
+      reasons.push(`${domain} brought ${salesText}, but it appeared only in searches that name the product, so it gives no direction.`);
       continue;
     }
 
@@ -96,6 +102,11 @@ export const computeFocus: RankApi['computeFocus'] = (sim, ranking, sales, round
 
   return { round, topics, intents, sourceKinds, reasons, basedOn, testData };
 };
+
+/** A search that names the product or asks for the brand. Its weight is never raised. */
+function isBrand(q: SimQuery): boolean {
+  return q.intent === 'brand' || q.namesProduct;
+}
 
 /** Query ids of runs where a hit belongs to `domain`, for sources missing from the ranking. */
 function appearancesInRuns(sim: { runs: { queryId: string; hits: { domain: string; url: string }[] }[] }, domain: string): string[] {

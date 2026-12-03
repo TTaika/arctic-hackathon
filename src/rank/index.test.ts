@@ -3,6 +3,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AffiliateSales, RankingResult, Simulation } from '../../shared/types.ts';
 import type { Classification, PartnerResult } from './internal.ts';
+import { isGone } from './metrics.ts';
 
 /** Set by the fake inspectPartners: the candidate it reports as a vendor. */
 let vendorDomain = '';
@@ -74,13 +75,19 @@ beforeAll(async () => {
 });
 
 describe('rankSources on the Plausible fixture (offline)', () => {
-  it('puts independents first, sorted by score', () => {
+  it('puts independents first: those agents read now by score, then the gone ones by score', () => {
     const classes = result.sources.map((s) => s.class);
     const firstOther = classes.findIndex((c) => c !== 'independent');
     expect(firstOther).toBeGreaterThan(0);
     expect(classes.slice(firstOther).includes('independent')).toBe(false);
-    const scores = result.sources.slice(0, firstOther).map((s) => s.score);
-    for (let i = 1; i < scores.length; i++) expect(scores[i]).toBeLessThanOrEqual(scores[i - 1]);
+    const indep = result.sources.slice(0, firstOther);
+    const gone = indep.map((s) => isGone(s.metrics.timeline));
+    const firstGone = gone.indexOf(true);
+    if (firstGone >= 0) expect(gone.slice(firstGone).every(Boolean)).toBe(true);
+    for (const group of [indep.filter((_, i) => !gone[i]), indep.filter((_, i) => gone[i])]) {
+      for (let i = 1; i < group.length; i++) expect(group[i]!.score).toBeLessThanOrEqual(group[i - 1]!.score);
+    }
+    for (const s of indep.filter((_, i) => gone[i])) expect(s.offer).toBeUndefined();
   });
 
   it('reads pages only for independent candidates', () => {

@@ -48,6 +48,8 @@ export interface SimTotals {
   searches: number;
   queries: number;
   dates: number;
+  /** The simulated dates, oldest first (timelines follow this order). Absent in older callers. */
+  dateList?: string[];
   /** Searches in which no owned domain appeared. */
   gapSearches: number;
   /** v4. Number of simulated purchases. Absent without decisions. */
