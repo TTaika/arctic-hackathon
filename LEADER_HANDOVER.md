@@ -2,7 +2,7 @@
 
 Updated by the leader after every merge, contract change or new blocker. A new leader session reads this first.
 
-- Updated: 2026-12-03T17:08+02:00
+- Updated: 2026-12-03T17:15+02:00
 - Deadline: 17:30. Freeze was sent 15:44; the human has since asked for changes, which override it (below). Managers take bug fixes only.
 - PLAN (human, 15:25): no live CREEM invite and sale loop; CREEM's affiliate program is live-mode only. Invitations and sales are labelled test data made by the app (shared/demo-affiliates.ts, default; AFFILIATE_MODE=creem keeps the real path). The Subscribe button is a real CREEM test-mode checkout.
 - DEMO PRODUCT (human, 17:05: "We demo with Verda"): Verda, analysis 663cfa79 (24 dates, 576 searches; datacrunch.io, its former site, counted as owned; found 24 %, up to 40 % with 7 affiliates: 2 gold, 5 bronze; bought 4 of 20, about 25 % with affiliates; holds 3 test invitations from QA). docs/demo-script.md is written for it. Never show f0e90469 (older Verda run, datacrunch.io as competitor). Fallbacks: CREEM 2f7e4991, Keenable 3765dbaf, Carrd c6759f93 (has test invites and sales from QA), SavvyCal 296165f2, 84198036 (+ round 2 aad447d1). Weak, do not show: UptimeRobot 9ff793df, Firecrawl cba283ea, AgentMail 94fb2dfe, SavvyCal round 2 6dc8311a.
@@ -14,7 +14,7 @@ Updated by the leader after every merge, contract change or new blocker. A new l
 - Outreach intro fix (creem 40de939) merged; top-3 drafts of CREEM, Verda, Keenable, Carrd are pre-drafted.
 - Contract v9: `ProductInput.ownedDomains` (extra owned domains, e.g. a former brand's site), merged into the profile in src/main.ts.
 - Contract version: v12. All wired in src/main.ts.
-- Last merge: main 78bcd06 (pushed): UI d487c6a, main-page cards filled with colour as on creem.io (read: blue, find: yellow, buy: peach, constant: lavender, best affiliates: green; "with affiliates" column in a white inset; big figures now Geist bold, not the display face). Before it b0ff871: restyle in the creem.io look (Gasoek One + Geist from Google Fonts; brand stays LIFO). CSS only. Check passes (270 tests), smoke passes. Checked by screenshot at 1440 px. Revert the colours with `git revert -m 1 78bcd06`.
+- Last merge: main f47a8e5 (pushed): UI ac92d65, "What agents read" and "Best affiliates" back to white with blue/green edges (human: the fills did not work there); "find" stays yellow, "buy" peach with a white inset, constant band lavender; big figures in Geist bold. Before it 78bcd06 (coloured cards) and b0ff871 (creem.io restyle, Gasoek One + Geist from Google Fonts). CSS only. Check (270 tests) and smoke pass; checked by screenshot at 1440 px. Note: 086807c on main (docs/agent-shopping-research.md) was pushed directly by a teammate, docs only.
 - Smoke test: passed at 40adbff.
 - Not yet merged: nothing. Open blockers: none. In progress: nothing.
 - QA: 9-step browser click-through of the simple page and the details on Carrd (1440x900) passed, no console errors or failed requests. Loading test sales took 102 s while four analyses ran: do not start an analysis during the demo. Screenshots: scratchpad/qa2/.
