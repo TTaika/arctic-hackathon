@@ -20,6 +20,7 @@ import * as pricing from './sections/pricing.js';
 import * as watch from './sections/watch.js';
 import * as decisions from './sections/decisions.js';
 import * as glance from './sections/glance.js';
+import { buyEstimateNote } from './sections/glance.js';
 
 const SECTIONS = [
   ['start', start, 'Product'],
@@ -229,6 +230,7 @@ function renderDetailsToggle() {
             { class: 'small muted details-caption' },
             'Upper bound, counted from the searches: it assumes each proposed affiliate covers you on the pages agents already read. Not a sales forecast.',
           ),
+          ...[buyEstimateNote(state.analysis?.opportunity)].filter(Boolean).map((t) => h('p', { class: 'small muted details-caption' }, t)),
         ]
       : []),
   );

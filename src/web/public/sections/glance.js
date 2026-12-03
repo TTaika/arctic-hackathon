@@ -39,71 +39,81 @@ function whatAgentsRead(r) {
   );
 }
 
+/** One figure in the find and buy cards: optional label, the big percentage, a note under it. */
+function figure(label, share, note, up = false) {
+  return h(
+    'div',
+    { class: 'glance-figure-block' },
+    label ? h('div', { class: 'glance-fig-label' }, label) : null,
+    h('div', { class: `glance-fig-value${up ? ' glance-up' : ''}` }, share == null ? '–' : p(share)),
+    h('div', { class: 'glance-fig-note' }, note || '\u00a0'),
+  );
+}
+
+/** The two-column body shared by the find and buy cards: Today → with the proposed affiliates. */
+function compare(left, right, affiliates) {
+  return h(
+    'div',
+    { class: 'glance-compare' },
+    h('div', { class: 'glance-col' }, h('div', { class: 'glance-col-title' }, 'Today'), ...left),
+    h('div', { class: 'glance-arrow', 'aria-hidden': 'true' }, '→'),
+    h('div', { class: 'glance-col' }, h('div', { class: 'glance-col-title' }, `With the ${n(affiliates)} proposed affiliates: up to`), ...right),
+  );
+}
+
 function howManyFind(f) {
   const gain = Math.round((f.withAffiliatesShare - f.nowShare) * 100);
   const multiple = f.nowShare > 0 ? (f.withAffiliatesShare / f.nowShare).toFixed(1) : null;
   return h(
     'div',
-    { class: 'card glance-card' },
+    { class: 'card glance-card glance-big' },
     h('h3', {}, 'How many more agents could find you'),
+    compare(
+      [figure('Searches with your pages', f.nowShare, `${n(f.now)} of ${n(f.searches)} searches`)],
+      [figure('Searches with your pages', f.withAffiliatesShare, `${n(f.withAffiliates)} of ${n(f.searches)} searches`, true)],
+      f.affiliates,
+    ),
     h(
       'div',
-      { class: 'glance-compare' },
-      h('div', {}, h('div', { class: 'stat-label' }, 'Today'), h('div', { class: 'stat-value' }, p(f.nowShare)), h('div', { class: 'stat-note' }, `${n(f.now)} of ${n(f.searches)} searches with one of your pages`)),
-      h('div', { class: 'glance-arrow', 'aria-hidden': 'true' }, '→'),
-      h(
-        'div',
-        {},
-        h('div', { class: 'stat-label' }, `With the ${n(f.affiliates)} proposed affiliates: up to`),
-        h('div', { class: 'stat-value glance-up' }, p(f.withAffiliatesShare)),
-        h('div', { class: 'stat-note' }, `${n(f.withAffiliates)} of ${n(f.searches)} searches`),
-      ),
+      { class: 'glance-foot' },
+      h('p', { class: 'glance-gain' }, `+${gain} percentage points`, multiple ? ` · ${multiple}× today's reach` : ''),
+      h('p', { class: 'glance-fig-note' }, `Ceiling with every independent source: ${p(f.withAllIndependentShare)} (${n(f.withAllIndependent)} searches)`),
     ),
-    h('p', { class: 'glance-gain' }, `+${gain} percentage points`, multiple ? ` · ${multiple}× today's reach` : ''),
-    h('p', { class: 'small muted' }, `Ceiling with every independent source: ${p(f.withAllIndependentShare)} (${n(f.withAllIndependent)} searches)`),
   );
 }
 
 function howManyBuy(b, f) {
-  // v11: the second column is the estimate with all proposed affiliates on board. Its counts are
-  // rounded estimates, so that column shows percentages only.
+  // v11: the second column is the estimate with all proposed affiliates on board; its counts are
+  // rounded estimates, hence the "≈".
   const w = b.withAffiliates;
-  const figure = (label, share, count) =>
-    h(
-      'div',
-      { class: 'glance-buy-figure' },
-      h('div', { class: 'stat-label' }, label),
-      h('div', { class: 'stat-value' }, p(share)),
-      // An empty note keeps both columns' figures on the same lines.
-      h('div', { class: 'stat-note' }, count == null ? '\u00a0' : `${n(count)} of ${n(b.total)}${label === 'Bought' ? ' simulated purchases' : ''}`),
-    );
-  const dash = (label) => h('div', { class: 'glance-buy-figure' }, h('div', { class: 'stat-label' }, label), h('div', { class: 'stat-value muted' }, '–'));
-  const points = w ? Math.round((w.boughtShare - b.nowShare) * 100) : null;
-  const searchGain = Math.round((f.withAffiliatesShare - f.nowShare) * 100);
   return h(
     'div',
-    { class: 'card glance-card' },
+    { class: 'card glance-card glance-big' },
     h('h3', {}, 'How many more could buy'),
-    h(
-      'div',
-      { class: 'glance-compare' },
-      h('div', {}, h('div', { class: 'glance-col-title' }, 'Today'), figure('Bought', b.nowShare, b.now), figure('Considered', b.consideredShare, b.considered)),
-      h('div', { class: 'glance-arrow', 'aria-hidden': 'true' }, '→'),
-      h(
-        'div',
-        { class: 'glance-up-col' },
-        h('div', { class: 'glance-col-title' }, `With the ${n(f.affiliates)} proposed affiliates: up to`),
-        w ? figure('Bought', w.boughtShare) : dash('Bought'),
-        w ? figure('Considered', w.consideredShare) : dash('Considered'),
-      ),
-    ),
-    points == null ? null : h('p', { class: 'glance-gain' }, `${points >= 0 ? '+' : ''}${points} percentage points bought`),
-    h(
-      'p',
-      { class: 'small muted' },
-      `Estimate from simulated buying agents: the affiliates add you to ${searchGain} % more searches, and the agent buys at today's rate when it considers you (${n(b.now)} of ${n(b.considered)}).`,
+    compare(
+      [
+        figure('Bought', b.nowShare, `${n(b.now)} of ${n(b.total)} simulated purchases`),
+        figure('Considered', b.consideredShare, `${n(b.considered)} of ${n(b.total)}`),
+      ],
+      [
+        figure('Bought', w ? w.boughtShare : null, w ? `≈ ${n(w.bought)} of ${n(b.total)} simulated purchases` : '', true),
+        figure('Considered', w ? w.consideredShare : null, w ? `≈ ${n(w.considered)} of ${n(b.total)}` : '', true),
+      ],
+      f.affiliates,
     ),
   );
+}
+
+/**
+ * The sentence that qualifies the buy card's estimate. Shown in the details area (app.js), next to
+ * the "Upper bound" caption, so the summary stays short. Null without the numbers it needs.
+ */
+export function buyEstimateNote(o) {
+  const b = o?.bought;
+  const f = o?.found;
+  if (!b?.withAffiliates || !f) return null;
+  const searchGain = Math.round((f.withAffiliatesShare - f.nowShare) * 100);
+  return `Estimate from simulated buying agents: the affiliates add you to ${searchGain} % more searches, and the agent buys at today's rate when it considers you (${n(b.now)} of ${n(b.considered)}).`;
 }
 
 function bestAffiliates(o, ctx) {
