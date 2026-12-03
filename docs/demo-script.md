@@ -1,7 +1,8 @@
 # Demo script (about 4 minutes)
 
-Product: SavvyCal, a meeting scheduling tool. App: http://localhost:3000, open the SavvyCal analysis
-with 576 searches (24 dates). Start the server with `npx tsx src/main.ts`. Everything on screen is a
+Product: Carrd, a builder for simple one-page websites, from 19 USD a year. Something an agent
+buys on its own: cheap, self-serve, no sales call. App: http://localhost:3000/?id=c6759f93
+(576 searches, 24 dates). Start the server with `npx tsx src/main.ts`. Everything on screen is a
 real Keenable result unless the page says "test data".
 
 ## 1. The problem (20 s)
@@ -10,35 +11,47 @@ Buying is moving to AI agents. An agent asks a search index, reads a few pages a
 product is not in those pages, it does not exist for the agent. We show a company what agents read
 about its market, and turn the best independent sources into disclosed affiliates.
 
-## 2. Search like an agent, over time (40 s) - sections 1 to 3
+## 2. At a glance (40 s) - the first section
+
+- What agents read: of 5760 search results, 5 % are Carrd's own site, 25 % are independent sources
+  Carrd could partner with, 70 % are competitors and others out of reach.
+- Found: an agent meets Carrd in 18 % of searches today. If the 14 proposed affiliates covered
+  Carrd, that is up to 36 %: about twice as many. It is an upper bound counted from the searches, not a
+  sales forecast. The ceiling with every independent source is 77 %.
+- Bought: the agent chose Carrd in 3 of 20 simulated purchases (15 %). In 13 of 20 (65 %) it never
+  considered Carrd, because it did not find it.
+- Best affiliates: sitebuilderreport.com, zapier.com, nocode.mba, then PCMag and TechRadar.
+
+## 3. Search like an agent, over time (30 s) - sections Simulation and Visibility
 
 - We wrote 24 searches a buying agent would make for this need: 7 kinds, from "need" to "brand".
 - Keenable ran each on 24 monthly dates with Time Machine: 576 searches, the web as it stood then.
-- Result: SavvyCal's own pages appear in 24 % of agent searches. On category searches: 1 %.
-- "Who agents read": 79 % of results are competitors, 16 % independent sources, 5 % SavvyCal.
+- Carrd is found on 98 % of searches that name it, and on none of the "alternative to Wix or
+  Squarespace" and use-case searches. Wix is in 35 % of all searches.
 
-## 3. What the agent bought (30 s) - section 4
+## 4. What the agent bought (30 s) - section Purchases
 
 - We let an agent read the top results of each search and decide. No product was marked as ours.
-- It chose Cal.com 5 times and SavvyCal 4 times out of 19, though SavvyCal is seen far less often.
-  When agents find SavvyCal, they pick it. The problem is being found.
+- Carrd was chosen most often, 3 times. The other purchases are spread over more than ten
+  products, such as Heya, Black Nile and Cuttly, and twice the agent found nothing to buy.
+  When agents find Carrd, they pick it. The problem is being found.
 
-## 4. Who showed up over time (30 s) - section 5
+## 5. Who showed up over time (30 s) - section Over time
 
-- The heatmap is the reason one search is a weak basis. Between April and May 2026, 5 of the 15
-  most-seen independent sources stopped appearing and 4 new ones took their place.
-- A source that ranked first in March may be gone in June. So we rank on many searches and dates.
+- The heatmap is the reason one search is a weak basis. Between May and June 2026, 5 of the 15
+  most-seen independent sources stopped appearing and 5 new ones took their place.
+- experte.com was in the results every month until August 2026 and then vanished: it gets no offer.
 
-## 5. The ranked affiliates (60 s) - section 6
+## 6. The ranked affiliates (50 s) - section Sources
 
 - Every independent source has a score with its reasons: reach, position, persistence with more
   weight on recent months, relevance, partner fit, gap coverage, and influence on purchases.
-- Open smbguide.com: seen on every date, a named owner, already discloses affiliate links.
-  The evidence lists every search and date. The offer follows from the score, with the reasoning.
-- Competitors and off-topic company pages are out of reach. Sources agents stopped reading get no offer:
-  open project-management.com, last seen in April 2026. Of 205 independent sources, 10 get an offer.
+- Open sitebuilderreport.com: seen on all 24 dates, run by a named person, already discloses
+  affiliate links. The evidence lists every search and date. The offer follows from the score.
+- Competitors and off-topic company pages are out of reach. Of 291 independent sources, 14 get an
+  offer: 2 gold, 4 silver, 8 bronze.
 
-## 6. Invitations and sales (40 s) - sections 7 and 8
+## 7. Invitations and sales (40 s) - sections Invite and Sales
 
 - Select sources, draft the personal message: it names the real search where the source ranked,
   states the offer and requires the partner to disclose the commission. It never asks for a good review.
@@ -48,7 +61,7 @@ about its market, and turn the best independent sources into disclosed affiliate
 - Load test sales: the ranking gets a sales factor, and the service computes where to look next.
 - Round 2 runs the simulation again, concentrated on the searches that led to sales.
 
-## 7. Keep watching, and how we charge (20 s) - sections 10 and 11
+## 8. Keep watching, and how we charge (20 s) - sections Watch and Pricing
 
 - A Keenable monitor watches the category every day and reports new pages between rounds.
 - Pricing: a free report, 149 EUR a month per product, plus 3 % of affiliate sales.
@@ -56,5 +69,6 @@ about its market, and turn the best independent sources into disclosed affiliate
 
 ## If something breaks
 
-- A finished 12-date SavvyCal analysis and its round 2 are in the list as a fallback.
+- Fallback product: SavvyCal, http://localhost:3000/?id=296165f2 (24 dates). A 12-date SavvyCal run
+  with test invitations, test sales and a round 2 is at ?id=84198036.
 - Searches and model answers are cached on disk, so a rerun of the same product is fast.

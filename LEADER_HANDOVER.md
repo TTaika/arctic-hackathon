@@ -2,11 +2,12 @@
 
 Updated by the leader after every merge, contract change or new blocker. A new leader session reads this first.
 
-- Updated: 2026-12-03T15:44+02:00
-- Deadline: 17:30. FREEZE sent 15:44 (early: all planned work is merged). Only bug fixes on the demo path from now on.
+- Updated: 2026-12-03T16:00+02:00
+- Deadline: 17:30. Freeze was sent 15:44; at 15:45 the human asked for two more things, which override it (below).
 - PLAN (human, 15:25): no live CREEM invite and sale loop; CREEM's affiliate program is live-mode only. Invitations and sales are labelled test data made by the app (shared/demo-affiliates.ts, default; AFFILIATE_MODE=creem keeps the real path). The Subscribe button is a real CREEM test-mode checkout.
-- Demo product: SavvyCal. Demo analysis: 296165f2 (24 dates, 576 searches; 205 independent, 10 offers: 1 gold, 5 silver, 4 bronze; no invites or sales stored, so those steps can be done live). Fallback: 84198036 (12 dates) with test invites, test sales and focus; its round 2: aad447d1. Do NOT show 6dc8311a (round 2 made before the brand cap). Tally 04f347fa has test invites and sales from the QA run.
-- Contract version: v7. All wired in src/main.ts.
+- HUMAN 15:45: demo product should be something simple that an agent would buy. Leader ran Carrd (c6759f93) and UptimeRobot (9ff793df), 24 dates each. Carrd is the demo product now (leader's pick, human not yet confirmed): 291 independent, 14 offers (2 gold, 4 silver, 8 bronze), agent chose Carrd most often (3 of 20). UptimeRobot is weak (1 offer): do not show. Fallback: SavvyCal 296165f2 (24 dates, clean), 84198036 (12 dates, with test invites, sales, focus) and its round 2 aad447d1. Do NOT show 6dc8311a.
+- HUMAN 15:50: show at the top of the page the share of results that are own / partner-able / competitors, how many more agents could find or buy the product (percentages), and the best affiliates. Leader built `shared/opportunity.ts` (contract v8, `analysis.opportunity`, counted on each GET). UI section "At a glance" is a [task] to wallinelias-manager (message 228, due 16:20). IN PROGRESS: merge it when [done] arrives, check by screenshot on ?id=c6759f93.
+- Contract version: v8. All wired in src/main.ts.
 - Last merge: main 5cc883a (pushed): UI 9e757ca, focus line uses the sale's currency. Check passes (248 tests).
 - Smoke test: passed at 5cc883a.
 - Not yet merged: nothing. Open blockers: none. In progress: nothing.
