@@ -209,6 +209,8 @@ export function buildSimulation(cfg = {}) {
         let p = def.base * (def.aff[q.intent] ?? 0.7) * trendMul(def.trend, di, DATES.length) * density;
         if (focus) {
           p *= focus.sourceKinds?.[def.kind] ?? 1;
+          // Sources that sold in the parent round are found more often.
+          if (focus.basedOn?.some((b) => b.domain === def.domain && b.conversions > 0)) p *= 1.5;
         }
         if (rand() < Math.min(0.95, p)) picked.push({ def, key: def.pos + rand() * 0.7 });
       }
@@ -496,13 +498,14 @@ export function makeSales(domains = SALES_DOMAINS) {
     { name: 'Awesome Motive', clicks: 41, conversions: 6, cents: 1620, code: 'WPB-8F2K' },
     { name: 'Ethan Sholly', clicks: 28, conversions: 3, cents: 810, code: 'SELFH-4XQ7' },
   ];
-  return domains.slice(0, 2).map((domain, i) => {
-    const s = specs[i];
+  // The first two invited sources convert; any others got no clicks.
+  return domains.map((domain, i) => {
+    const s = i < 2 ? specs[i] : { name: domain, clicks: 0, conversions: 0, cents: 0, code: `REF-${String(i + 1).padStart(2, '0')}${domain.slice(0, 3).toUpperCase()}` };
     const slug = domain.replace(/[^a-z0-9]+/g, '-');
     return {
-      affiliateId: `aff_mock_${i + 1}`,
+      affiliateId: `aff_mock_${slug}`,
       email: `invites+${slug}@example.com`,
-      name: s.name,
+      name: { 'wpbeginner.com': 'Awesome Motive', 'selfh.st': 'Ethan Sholly' }[domain] || `${domain} team`,
       domain,
       status: 'active',
       referralCode: s.code,
@@ -526,16 +529,23 @@ export function makeSales(domains = SALES_DOMAINS) {
 }
 
 export function makeFocus(round, sales) {
+  const sold = sales.filter((s) => s.conversions > 0);
+  const idle = sales.filter((s) => s.conversions === 0);
+  const kinds = {};
+  for (const s of sold) {
+    const k = SOURCE_DEFS.find((d) => d.domain === s.domain)?.kind;
+    if (k) kinds[k] = 1.5;
+  }
+  const reasons = [];
+  if (sold[0]) reasons.push(`${sold[0].name} (${sold[0].domain}) drove ${sold[0].conversions} test sales from "need" questions about cookie-free tracking, so round ${round} asks more of those.`);
+  if (sold[1]) reasons.push(`${sold[1].name} (${sold[1].domain}) converted ${sold[1].conversions} sales on GDPR questions; the GDPR topic gets more weight.`);
+  if (idle.length) reasons.push(`${idle.map((s) => s.domain).join(', ')} got no clicks yet, so they get no extra weight in the next round.`);
   return {
     round,
     topics: { 'GDPR compliance': 1.6, 'campaign tracking': 1.4, 'replace Google Analytics': 1.3, pricing: 0.8 },
     intents: { need: 1.5, alternative: 1.3, budget: 0.8 },
-    sourceKinds: { blog: 1.5, newsletter: 1.4, 'review-site': 0.7 },
-    reasons: [
-      `${sales[0].name} (${sales[0].domain}) drove ${sales[0].conversions} test sales from "need" questions about cookie-free tracking, so round ${round} asks more of those.`,
-      `${sales[1].name} (${sales[1].domain}) converted ${sales[1].conversions} sales on GDPR questions; the GDPR topic gets more weight.`,
-      'Review marketplaces earned no sales, so they get less weight in the next round.',
-    ],
+    sourceKinds: { ...kinds },
+    reasons,
     basedOn: sales.map((s) => ({ domain: s.domain, conversions: s.conversions, earningsCents: s.earningsCents })),
     testData: true,
   };
