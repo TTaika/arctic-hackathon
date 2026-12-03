@@ -86,17 +86,30 @@ export function render(root, ctx) {
   }
 
   if (!decisions?.length) return;
-  const list = decisions.filter(FILTERS.find(([k]) => k === ui.filter)[2]);
+  const isNamed = (d) => !!queries.get(d.queryId)?.namesProduct;
+  const named = decisions.filter(isNamed);
+  const base = ui.includeNamed ? decisions : decisions.filter((d) => !isNamed(d));
+  const productName = a.profile?.name || 'your product';
+  const noun = named.length === 1 ? 'search' : 'searches';
+  const list = base.filter(FILTERS.find(([k]) => k === ui.filter)[2]);
   const shown = list.slice(0, ui.shown);
   root.append(
-    h('h3', {}, `Decisions (${decisions.length})`),
+    h('h3', {}, `Decisions (${base.length})`),
     h(
       'div',
       { class: 'decisions-chips' },
       FILTERS.map(([k, label, fn]) =>
-        h('button', { class: `decisions-chip ${ui.filter === k ? 'active' : ''}`, onclick: () => ((ui.filter = k), (ui.shown = PAGE), ctx.rerender()) }, `${label} (${decisions.filter(fn).length})`),
+        h('button', { class: `decisions-chip ${ui.filter === k ? 'active' : ''}`, onclick: () => ((ui.filter = k), (ui.shown = PAGE), ctx.rerender()) }, `${label} (${base.filter(fn).length})`),
       ),
     ),
+    named.length
+      ? h(
+          'p',
+          { class: 'small muted' },
+          ui.includeNamed ? `Including ${named.length} ${noun} that name ${productName}. ` : `Not counted: ${named.length} ${noun} that name ${productName}. `,
+          h('button', { class: 'btn', onclick: () => ((ui.includeNamed = !ui.includeNamed), (ui.shown = PAGE), ctx.rerender()) }, ui.includeNamed ? 'Exclude them' : 'Include them'),
+        )
+      : null,
     list.length ? h('div', { class: 'decisions-list' }, shown.map((d) => decisionItem(d, queries))) : h('p', { class: 'muted' }, 'No decisions match this filter.'),
   );
   if (list.length > shown.length) {
