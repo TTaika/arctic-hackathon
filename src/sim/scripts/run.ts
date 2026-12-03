@@ -2,14 +2,15 @@
 // Usage:
 //   npx tsx src/sim/scripts/run.ts --fixture --months 12 --out sim-run.md
 //   npx tsx src/sim/scripts/run.ts --name Plausible --url https://plausible.io --queries 24 --months 12
+//   add --decisions to let a buying agent read the latest results of each query and pick a product
 import '../../../shared/env.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { writeJson } from '../../../shared/cache.ts';
-import type { ProductProfile, SimQuery, Simulation } from '../../../shared/types.ts';
-import { buildProfile, generateQueries, runSimulation } from '../index.ts';
+import type { AgentDecision, ProductProfile, SimQuery, Simulation } from '../../../shared/types.ts';
+import { buildProfile, generateQueries, runSimulation, simulateDecisions } from '../index.ts';
 
 /** Monthly snapshots: the 1st of each of the previous months-1 months, then today. Same as snapshotDates in main.ts. */
 export function monthlyDates(months: number, today = new Date()): string[] {
@@ -65,6 +66,7 @@ interface Args {
   months: number;
   out?: string;
   fixture: boolean;
+  decisions: boolean;
 }
 
 function parse(argv: string[]): Args {
@@ -77,6 +79,7 @@ function parse(argv: string[]): Args {
       months: { type: 'string', default: '12' },
       out: { type: 'string' },
       fixture: { type: 'boolean', default: false },
+      decisions: { type: 'boolean', default: false },
     },
   });
   const queries = Number(values.queries);
@@ -84,7 +87,7 @@ function parse(argv: string[]): Args {
   if (!Number.isInteger(queries) || queries < 1) throw new Error('--queries must be a positive integer');
   if (!Number.isInteger(months) || months < 1) throw new Error('--months must be a positive integer');
   if (!values.fixture && (!values.name || !values.url)) throw new Error('Pass --name and --url, or --fixture');
-  return { name: values.name, url: values.url, queries, months, out: values.out, fixture: values.fixture ?? false };
+  return { name: values.name, url: values.url, queries, months, out: values.out, fixture: values.fixture ?? false, decisions: values.decisions ?? false };
 }
 
 export function topDomains(sim: Simulation, n: number): { domain: string; appearances: number }[] {
@@ -125,6 +128,34 @@ export function summaryMarkdown(sim: Simulation, wallMs: number, fixture: boolea
   return lines.join('\n');
 }
 
+/** Per query: the chosen product (or "none"), whether it was the customer, and the cited domains. */
+export function decisionsMarkdown(sim: Simulation, decisions: AgentDecision[]): string {
+  const lines: string[] = [];
+  const asOf = sim.dates[sim.dates.length - 1];
+  const chosen = decisions.filter((d) => d.customerChosen).length;
+  const considered = decisions.filter((d) => d.customerConsidered).length;
+  lines.push(`## Simulated purchases (${asOf})`);
+  lines.push('');
+  lines.push(
+    `- ${decisions.length} decisions; customer chosen in ${chosen}, considered in ${considered}; ` +
+      `${decisions.filter((d) => !d.chosenProduct).length} with no choice`,
+  );
+  lines.push('');
+  const byId = new Map(decisions.map((d) => [d.queryId, d]));
+  for (const q of sim.queries) {
+    const d = byId.get(q.id);
+    if (!d) {
+      lines.push(`- ${q.id} ${q.text}: no decision (no results or failed)`);
+      continue;
+    }
+    const who = d.customerChosen ? 'CUSTOMER' : d.customerConsidered ? 'customer considered, not chosen' : 'not the customer';
+    const cited = d.citations.map((c) => c.domain).join(', ') || 'none';
+    lines.push(`- ${q.id} ${q.text}: ${d.chosenProduct ?? 'none'} (${who}); cited: ${cited}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
 async function main(): Promise<void> {
   const args = parse(process.argv.slice(2));
   const started = Date.now();
@@ -154,9 +185,16 @@ async function main(): Promise<void> {
       }
     },
   });
+  if (args.decisions) {
+    console.error(`Simulating purchases on ${sim.dates[sim.dates.length - 1]}...`);
+    sim.decisions = await simulateDecisions(sim, {
+      onProgress: (p) => console.error(`  ${p.done}/${p.total} ${p.label}`),
+    });
+  }
   const wallMs = Date.now() - started;
 
-  const md = summaryMarkdown(sim, wallMs, args.fixture);
+  let md = summaryMarkdown(sim, wallMs, args.fixture);
+  if (sim.decisions) md += `\n${decisionsMarkdown(sim, sim.decisions)}`;
   console.log(md);
 
   if (args.out) {
