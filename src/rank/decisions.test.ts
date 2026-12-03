@@ -220,6 +220,30 @@ describe('Visibility.purchases', () => {
     );
   });
 
+  it('counts several product names on one vendor domain as one vendor, named as in the profile', () => {
+    // The PostHog pick becomes "Fathom MCP server" on a Fathom subdomain: Fathom 3, Plausible 2.
+    const split: AgentDecision[] = plausibleDecisions().map((d) =>
+      d.chosenProduct === 'PostHog' ? { ...d, chosenProduct: 'Fathom MCP server', chosenDomain: 'app.usefathom.com' } : d,
+    );
+    const p = computePurchases(withDecisions(loadPlausibleFixture(), split))!;
+    expect(p.topChosen).toEqual([
+      { product: 'Fathom Analytics', domain: 'usefathom.com', count: 3 },
+      { product: 'Plausible Analytics', domain: 'plausible.io', count: 2 },
+    ]);
+    expect(p.summary).toBe(
+      'In 6 simulated purchases on searches that do not name Plausible Analytics, the buying agent considered it 4 times and chose it twice. ' +
+        'It chose Fathom Analytics most often (3 times), more often than Plausible Analytics (twice).',
+    );
+  });
+
+  it('keys on the product name only when the domain is unknown', () => {
+    const named: AgentDecision[] = plausibleDecisions().map((d) =>
+      d.chosenProduct === 'PostHog' ? { ...d, chosenProduct: 'Some New Tool', chosenDomain: null } : d,
+    );
+    const p = computePurchases(withDecisions(loadPlausibleFixture(), named))!;
+    expect(p.topChosen).toContainEqual({ product: 'Some New Tool', domain: null, count: 1 });
+  });
+
   it('explains when every decision names the customer', () => {
     const named = plausibleDecisions().filter((d) => d.queryId === 'q08');
     const p = computePurchases(withDecisions(loadPlausibleFixture(), named))!;

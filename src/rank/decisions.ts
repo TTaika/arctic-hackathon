@@ -1,7 +1,7 @@
 // Pure. Simulated purchases (contract v4): which sources the buying agent relied on, and what it bought.
 // Everything here is a no-op when the simulation has no decisions.
 import { domainOf } from '../../shared/domains.ts';
-import type { AgentDecision, Simulation, Visibility } from '../../shared/types.ts';
+import type { AgentDecision, ProductProfile, Simulation, Visibility } from '../../shared/types.ts';
 
 /** The simulation's decisions, or an empty list. */
 export function decisionsOf(sim: Simulation): AgentDecision[] {
@@ -77,24 +77,17 @@ export function computePurchases(sim: Simulation): Visibility['purchases'] {
   const customerConsidered = open.filter((d) => d.customerConsidered).length;
   const customerChosen = open.filter((d) => d.customerChosen).length;
 
-  // Group by product name, case and spacing aside; keep the first spelling and the most named domain.
+  // One row per vendor: "Cal.com" and "Cal.com MCP server" on cal.com are one choice of Cal.com.
   const products = new Map<string, Product>();
   for (const d of open) {
-    const name = d.chosenProduct?.trim();
-    if (!name) continue;
-    const key = name.toLowerCase().replace(/\s+/g, ' ');
-    const p = products.get(key) ?? { product: name, count: 0, domains: new Map<string, number>(), customer: false };
+    const v = vendorOf(sim.profile, d);
+    if (!v) continue;
+    const p = products.get(v.key) ?? { product: v.name, count: 0, domain: v.domain, customer: v.customer };
     p.count++;
-    p.customer ||= d.customerChosen;
-    if (d.chosenDomain) p.domains.set(d.chosenDomain, (p.domains.get(d.chosenDomain) ?? 0) + 1);
-    products.set(key, p);
+    products.set(v.key, p);
   }
   const ranked = [...products.values()].sort((a, b) => b.count - a.count || a.product.localeCompare(b.product));
-  const topChosen = ranked.slice(0, MAX_TOP_CHOSEN).map((p) => ({
-    product: p.product,
-    domain: [...p.domains].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null,
-    count: p.count,
-  }));
+  const topChosen = ranked.slice(0, MAX_TOP_CHOSEN).map((p) => ({ product: p.product, domain: p.domain, count: p.count }));
 
   return {
     total: open.length,
@@ -108,9 +101,46 @@ export function computePurchases(sim: Simulation): Visibility['purchases'] {
 interface Product {
   product: string;
   count: number;
-  domains: Map<string, number>;
-  /** True when a decision that chose it was marked customerChosen. */
+  domain: string | null;
+  /** True for the customer's own row. */
   customer: boolean;
+}
+
+interface Vendor {
+  key: string;
+  name: string;
+  domain: string | null;
+  customer: boolean;
+}
+
+/**
+ * Who a decision bought from. With a chosen domain, the vendor is that site: the customer, a
+ * profile competitor (named as in the profile), or else the domain itself under the first product
+ * name seen. Without a domain, the product name (case and spacing aside) is the key.
+ */
+function vendorOf(profile: ProductProfile, d: AgentDecision): Vendor | undefined {
+  const name = d.chosenProduct?.trim() ?? '';
+  const domain = d.chosenDomain ? domainOf(d.chosenDomain) || d.chosenDomain.toLowerCase() : '';
+  if (!name && !domain) return undefined;
+  const customer: Vendor = { key: 'customer', name: profile.name, domain: profile.domain || null, customer: true };
+  const lower = (s: string) => s.toLowerCase().replace(/\s+/g, ' ');
+  if (d.customerChosen) return customer;
+  if (domain) {
+    if ([profile.domain, ...(profile.ownedDomains ?? [])].some((o) => o && onSite(domain, o))) return customer;
+    const c = profile.competitors.find((x) => x.domain && onSite(domain, x.domain));
+    if (c) return { key: `domain:${domainOf(c.domain) || c.domain}`, name: c.name, domain: c.domain, customer: false };
+    return { key: `domain:${domain}`, name: name || domain, domain, customer: false };
+  }
+  if (lower(name) === lower(profile.name)) return customer;
+  const c = profile.competitors.find((x) => lower(x.name) === lower(name));
+  if (c?.domain) return { key: `domain:${domainOf(c.domain) || c.domain}`, name: c.name, domain: c.domain, customer: false };
+  return { key: `name:${lower(name)}`, name, domain: null, customer: false };
+}
+
+/** True when `domain` is `site` or one of its subdomains (app.cal.com is cal.com). */
+function onSite(domain: string, site: string): boolean {
+  const s = domainOf(site) || site.toLowerCase();
+  return domain === s || domain.endsWith(`.${s}`);
 }
 
 function purchaseSummary(
@@ -145,7 +175,11 @@ function purchaseSummary(
       ? `${name} tied with ${names(others)} for the most choices (${times(most)} each).`
       : `${name} was the product it chose most often.`;
   } else {
-    second = `It chose ${names(others)} most often (${times(most)}${others.length > 1 ? ' each' : ''}).`;
+    const own = ranked.find((p) => p.customer)?.count ?? 0;
+    second =
+      own > 0
+        ? `It chose ${names(others)} most often (${times(most)}${others.length > 1 ? ' each' : ''}), more often than ${name} (${times(own)}).`
+        : `It chose ${names(others)} most often (${times(most)}${others.length > 1 ? ' each' : ''}).`;
   }
   return `${first} ${second}`;
 }
