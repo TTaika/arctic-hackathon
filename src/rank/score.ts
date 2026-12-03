@@ -67,11 +67,14 @@ const TREND_FACTOR: Record<Trend, number> = {
 };
 
 /**
- * v4. Raw weight of influence before renormalizing: in how many simulated purchases the buying
- * agent relied on the source. The nearest thing to sales evidence before any sale exists, so it
- * weighs as much as sales.
+ * Most points influence can add, on top of the base factors (score still capped at 100).
+ * Influence counts in how many simulated purchases the buying agent relied on the source. It is a
+ * bonus, not a weight: there are only about 20 decisions against hundreds of searches, and the
+ * agent reads the top pages, which are mostly vendors, so nearly every independent source has
+ * citedIn 0. As a weight it would drag all of them down; as a bonus a source the agent did not
+ * read keeps exactly the score and tier it has without decisions.
  */
-export const INFLUENCE_WEIGHT = 0.3;
+export const INFLUENCE_BONUS = 15;
 
 /**
  * Share of purchases that counts as full influence. Decisions spread their citations over many
@@ -83,16 +86,18 @@ export const INFLUENCE_FULL_SHARE = 0.5;
 const MAX_CITED_QUERIES = 3;
 
 /**
- * The weights to use, renormalized to sum to 1: `sales` added when sales exist, `influence` when
- * the simulation has decisions. With neither, exactly DEFAULT_WEIGHTS.
+ * The weights to use. The base factors (plus `sales` when sales exist) are renormalized to sum
+ * to 1; decisions do not change them. With decisions, `influence` is added on top as a bonus
+ * weight of INFLUENCE_BONUS / 100, so the weights then sum to 1 + that. Without sales or
+ * decisions, exactly DEFAULT_WEIGHTS.
  */
 export function weightsFor(hasSales: boolean, hasDecisions = false): Weights {
   const raw: Weights = { ...DEFAULT_WEIGHTS };
   if (hasSales) raw.sales = SALES_WEIGHT;
-  if (hasDecisions) raw.influence = INFLUENCE_WEIGHT;
   const total = Object.values(raw).reduce((a, b) => a + b, 0);
   const out: Weights = {};
   for (const [k, v] of Object.entries(raw)) out[k] = v / total;
+  if (hasDecisions) out.influence = INFLUENCE_BONUS / 100;
   return out;
 }
 
@@ -309,12 +314,12 @@ function partnerFactor(input: ScoreInput): { value: number; explanation: string 
   return { value: clamp01(m.partnerFit), explanation: `Partner fit ${fmt2(m.partnerFit)}: ${signs.join(', ')}.` };
 }
 
-/** v4. Share of simulated purchases that cited the source, full at INFLUENCE_FULL_SHARE. */
+/** v4. Share of simulated purchases that cited the source, full (INFLUENCE_BONUS points) at INFLUENCE_FULL_SHARE. */
 export function influenceFactor(citedIn: number, decisions: number): { value: number; explanation: string } {
   if (decisions <= 0) return { value: 0, explanation: 'No simulated purchases to judge it by.' };
   const share = clamp01(citedIn / decisions);
   if (citedIn <= 0) {
-    return { value: 0, explanation: `The buying agent did not rely on it in any of ${decisions} simulated ${plural(decisions, 'purchase', 'purchases')}.` };
+    return { value: 0, explanation: 'Not among the pages the buying agent read on the latest date; this bonus adds nothing and takes nothing away.' };
   }
   return {
     value: clamp01(share / INFLUENCE_FULL_SHARE),
