@@ -3,7 +3,7 @@
 Product: CREEM itself, the payments and merchant-of-record tool an AI agent needs to sell and get
 paid. App: http://localhost:3000/?id=2f7e4991 (576 searches, 24 dates). Start the server with
 `npx tsx src/main.ts`. Everything on screen is a real Keenable result unless the page says
-"test data". The page opens on three things only; "Show details" opens the rest.
+"test data". The page opens on three things only; "Research & sources" opens the rest.
 
 ## 1. The problem (20 s)
 
@@ -23,7 +23,7 @@ about its market, and turn the best independent sources into disclosed affiliate
 - Best affiliates: supastarter.dev and fintechspecs.com at silver, five more at bronze. No source
   earns gold: none is both steady over the two years and still there in recent months.
 
-## 3. Show details: search like an agent, over time (30 s) - Simulation and Visibility
+## 3. Research & sources: search like an agent, over time (30 s) - Simulation and Visibility
 
 - We wrote 24 searches a buying agent would make for this need: 7 kinds, from "need" to "brand".
 - Keenable ran each on 24 monthly dates with Time Machine: 576 searches, the web as it stood then.
@@ -69,8 +69,8 @@ about its market, and turn the best independent sources into disclosed affiliate
 
 ## If something breaks
 
-- Other finished products, same page: Verda, GPU cloud (?id=f0e90469): found in 15 % of searches,
-  up to 32 % with 6 affiliates, 2 at gold. Carrd (?id=c6759f93, has test invitations and sales
+- Other finished products, same page: Verda, GPU cloud (?id=663cfa79): found in 24 % of searches,
+  up to 40 % with 7 affiliates, 2 at gold. Carrd (?id=c6759f93, has test invitations and sales
   stored). SavvyCal (?id=296165f2).
 - Do not start a new analysis during the demo: runs share the Keenable and model limits, and
   loading test sales took over a minute while four were running.
