@@ -162,6 +162,7 @@ function renderAll() {
     }
     root.hidden = !root.childElementCount;
   }
+  numberSteps();
   renderNav();
 }
 
@@ -179,3 +180,15 @@ const initialId = new URLSearchParams(location.search).get('id');
 renderAll();
 ctx.refreshList();
 if (initialId) openAnalysis(initialId, false);
+
+/** Number the visible sections 1, 2, 3... in page order, so sections never hard-code their step number. */
+function numberSteps() {
+  let n = 0;
+  for (const [name] of SECTIONS) {
+    const root = document.getElementById(`sec-${name}`);
+    if (root.hidden) continue;
+    n++;
+    const eyebrow = root.querySelector('.eyebrow');
+    if (eyebrow) eyebrow.textContent = eyebrow.textContent.replace(/^\s*\d+\s*·\s*/, `${n} · `);
+  }
+}
