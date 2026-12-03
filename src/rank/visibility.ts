@@ -1,5 +1,5 @@
 // Pure visibility picture and rule-based advice for the customer's own pages. No network, no LLM.
-import { sameSite } from '../../shared/domains.ts';
+import { ownsDomain } from './classify.ts';
 import type {
   OwnedAdvice,
   QueryIntent,
@@ -35,7 +35,7 @@ function bestOwnedRank(run: SearchRun, classOf: (d: string) => SourceClass): num
 }
 
 function competitorOf(sim: Simulation, domain: string): string | undefined {
-  return sim.profile.competitors.find((c) => c.domain && sameSite(domain, c.domain))?.domain;
+  return sim.profile.competitors.find((c) => c.domain && ownsDomain(domain, c.domain))?.domain;
 }
 
 /**
