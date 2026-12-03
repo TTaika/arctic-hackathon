@@ -34,6 +34,8 @@ const realApi = {
   syncSales: (id) => call('POST', `/api/analyses/${encodeURIComponent(id)}/sync-sales`),
   /** @returns {Promise<{id: string}>} */
   rerun: (id) => call('POST', `/api/analyses/${encodeURIComponent(id)}/rerun`),
+  /** @returns {Promise<import('../../../shared/types').Watch>} Creates or refreshes the Keenable monitor (contract v2). */
+  watch: (id) => call('POST', `/api/analyses/${encodeURIComponent(id)}/watch`),
   creemStatus: () => call('GET', '/api/creem/status'),
   testCheckout: (affiliateCode) => call('POST', '/api/creem/test-checkout', { affiliateCode }),
 };

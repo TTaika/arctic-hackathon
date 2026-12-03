@@ -1,4 +1,4 @@
-// Section: 9 · Pricing. Our own pricing proposal for customers (PLAN.md, "Pricing proposal").
+// Section: 10 · Pricing. Our own pricing proposal for customers (PLAN.md, "Pricing proposal").
 // Contract: see the header of ../app.js.
 import { h, sectionHead } from '../ui.js';
 
@@ -22,7 +22,7 @@ export function render(root, ctx) {
   root.replaceChildren();
   if (!a || a.status !== 'done') return;
   root.append(
-    sectionHead('9 · Pricing', 'Pricing', 'Our proposal for customers.'),
+    sectionHead('10 · Pricing', 'Pricing', 'Our proposal for customers.'),
     h(
       'div',
       { class: 'pricing-tiers' },
