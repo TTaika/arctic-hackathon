@@ -2,6 +2,7 @@
 // index.ts wires them: aggregate -> classify -> inspect partners -> score -> visibility.
 import type {
   AffiliateSales,
+  DataSource,
   Offer,
   PartnerSignals,
   ProductProfile,
@@ -118,7 +119,10 @@ export type InspectPartnersFn = (
   onProgress?: (p: Progress) => void,
 ) => Promise<Map<string, PartnerResult>>;
 
-export type SalesByDomainFn = (sales: AffiliateSales[]) => Map<string, SalesEvidence>;
+/** SalesEvidence plus where it came from (v7). 'demo' when any of the domain's sales is demo data. */
+export type RankSales = SalesEvidence & { source?: DataSource };
+
+export type SalesByDomainFn = (sales: AffiliateSales[]) => Map<string, RankSales>;
 
 export type VisibilityFn = (sim: Simulation, classOf: (domain: string) => SourceClass) => Visibility;
 

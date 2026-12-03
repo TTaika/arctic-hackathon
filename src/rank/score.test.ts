@@ -230,6 +230,20 @@ describe('scoreSource', () => {
     expect(out.reasons.some((r) => r.includes('3 sales') && r.includes('test data'))).toBe(true);
   });
 
+  it('demo sales (v7) say "test data, not a real sale" and never CREEM, in breakdown, reasons and offer', () => {
+    const ev = salesByDomain([aff({ source: 'demo' }), aff({ source: 'creem' })]).get('janereviews.com')!;
+    expect(ev.source).toBe('demo');
+    const out = scoreSource(input(), weightsFor(true), { evidence: ev, value: 1 });
+    const texts = [out.breakdown.find((f) => f.factor === 'sales')!.explanation, ...out.reasons, out.offer?.reasoning ?? ''];
+    const salesTexts = texts.filter((t) => /sales?\b/.test(t) && /\d sales/.test(t));
+    expect(salesTexts.length).toBeGreaterThanOrEqual(2);
+    for (const t of salesTexts) expect(t).toContain('(test data, not a real sale)');
+    expect(texts.join(' ')).not.toMatch(/CREEM/);
+    // CREEM test sales keep their label.
+    const creem = scoreSource(input(), weightsFor(true), { evidence: salesByDomain([aff({ source: 'creem' })]).get('janereviews.com')!, value: 1 });
+    expect(creem.breakdown.find((f) => f.factor === 'sales')!.explanation).toContain('(CREEM test data)');
+  });
+
   it('a sales weight without sales evidence scores sales at 0', () => {
     const out = scoreSource(input(), weightsFor(true));
     const sf = out.breakdown.find((f) => f.factor === 'sales')!;
