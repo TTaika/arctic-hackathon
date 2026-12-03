@@ -2,7 +2,7 @@
 // the topics, intents and source kinds behind the sources that sold get more weight.
 import type { QueryIntent, RankApi, SimQuery, SourceKind } from '../../shared/types.ts';
 import { domainOf } from '../../shared/domains.ts';
-import { list, money, plural, salesByDomain } from './score.ts';
+import { list, money, plural, salesByDomain, salesTag } from './score.ts';
 
 /** Highest weight any topic, intent or kind can get. 1 is neutral. */
 export const FOCUS_CAP = 3;
@@ -34,7 +34,9 @@ export const computeFocus: RankApi['computeFocus'] = (sim, ranking, sales, round
     const why =
       sales.length === 0
         ? 'No affiliate data from CREEM yet'
-        : `CREEM reports ${sales.length} ${plural(sales.length, 'affiliate', 'affiliates')} but no sales yet${testData ? ' (test data)' : ''}`;
+        : sales.some((s) => s.source === 'demo')
+          ? `There are ${sales.length} test ${plural(sales.length, 'affiliate', 'affiliates')} but no sales yet (test data, not real affiliates)`
+          : `CREEM reports ${sales.length} ${plural(sales.length, 'affiliate', 'affiliates')} but no sales yet${testData ? ' (test data)' : ''}`;
     return {
       round,
       topics,
@@ -60,7 +62,7 @@ export const computeFocus: RankApi['computeFocus'] = (sim, ranking, sales, round
     const source = ranking.sources.find((s) => s.domain === domain);
     const queryIds = source ? source.evidence.map((e) => e.queryId) : appearancesInRuns(sim, domain);
     const qs = queryIds.map((id) => queryById.get(id)).filter((q): q is SimQuery => Boolean(q));
-    const salesText = `${ev.conversions} ${plural(ev.conversions, 'sale', 'sales')} worth ${money(ev.earningsCents, ev.currency)}${ev.testData ? ' (CREEM test data)' : ''}`;
+    const salesText = `${ev.conversions} ${plural(ev.conversions, 'sale', 'sales')} worth ${money(ev.earningsCents, ev.currency)}${salesTag(ev)}`;
 
     if (qs.length === 0) {
       reasons.push(`${domain} brought ${salesText}, but it never appeared in the simulated searches, so it does not move the focus.`);

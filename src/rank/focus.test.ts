@@ -107,6 +107,19 @@ describe('computeFocus', () => {
     expect(text).toContain('GDPR compliance');
   });
 
+  it('labels demo sales (v7) as test data, not a real sale; CREEM test sales keep their label', () => {
+    const demo = computeFocus(sim, ranking, [{ ...aff('gdprblog.com', 3, 4500), source: 'demo' }], 2);
+    const text = demo.reasons.join(' ');
+    expect(text).toContain('3 sales worth');
+    expect(text).toContain('(test data, not a real sale)');
+    expect(text).not.toContain('CREEM');
+    const creem = computeFocus(sim, ranking, [{ ...aff('gdprblog.com', 3, 4500), source: 'creem' }], 2).reasons.join(' ');
+    expect(creem).toContain('(CREEM test data)');
+    expect(computeFocus(sim, ranking, [aff('gdprblog.com', 3, 4500)], 2).reasons.join(' ')).toContain('(CREEM test data)');
+    const none = computeFocus(sim, ranking, [{ ...aff('gdprblog.com', 0, 0), source: 'demo' }], 2).reasons[0];
+    expect(none).not.toContain('CREEM');
+  });
+
   it('splits the push by earnings share', () => {
     const f = computeFocus(sim, ranking, [aff('gdprblog.com', 3, 3000), aff('dealsite.com', 1, 1000)], 3);
     expect(f.topics['GDPR compliance']).toBeGreaterThan(f.topics['pricing']);

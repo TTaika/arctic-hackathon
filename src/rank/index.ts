@@ -4,7 +4,7 @@ import { classifySources } from './classify.ts';
 import { computeFocus as focus } from './focus.ts';
 import { aggregate } from './metrics.ts';
 import { inspectPartners, isVendorOfOwnProduct, VENDOR_NOTE_PREFIX } from './partner.ts';
-import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, INFLUENCE_BONUS, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
+import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, contractSales, INFLUENCE_BONUS, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
 import { adviseOwned, computeVisibility } from './visibility.ts';
 import type { Aggregate, Classification, PartnerResult } from './internal.ts';
 
@@ -46,7 +46,7 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
     mentionsCompetitors: c?.mentionsCompetitors ?? [],
     partnerFit: p?.partnerFit ?? UNINSPECTED_FIT,
     ...(p?.signals ? { partnerSignals: p.signals } : {}),
-    ...(sales.get(a.domain) ? { sales: sales.get(a.domain) } : {}),
+    ...(sales.get(a.domain) ? { sales: contractSales(sales.get(a.domain)!) } : {}),
   });
   const scoreOf = (a: Aggregate, p: PartnerResult | undefined, w = weights) => {
     const c = classes.get(a.domain);
@@ -131,7 +131,9 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   );
 
   progress({ done: 4, total: 4, label: 'Ranking done' });
-  if (sales.size && [...sales.values()].some((s) => s.testData)) notes.push('Sales come from CREEM test mode.');
+  if (sales.size && [...sales.values()].some((s) => s.source === 'demo')) {
+    notes.push('Sales are test data made by this app to show the loop, not real sales; CREEM did not report them.');
+  } else if (sales.size && [...sales.values()].some((s) => s.testData)) notes.push('Sales come from CREEM test mode.');
   return {
     visibility: computeVisibility(sim, classOf),
     sources,

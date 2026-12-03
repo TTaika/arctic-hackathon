@@ -1,8 +1,8 @@
 // Pure scoring of one independent source: factor values, points, reasons and a suggested offer.
 // No network. Every number in a sentence comes from the simulation or from CREEM.
-import type { AffiliateSales, Offer, OfferTier, SalesEvidence, ScoreFactor, SourceEvidence, SourceKind, Trend } from '../../shared/types.ts';
+import type { AffiliateSales, DataSource, Offer, OfferTier, SalesEvidence, ScoreFactor, SourceEvidence, SourceKind, Trend } from '../../shared/types.ts';
 import { domainOf } from '../../shared/domains.ts';
-import type { SalesByDomainFn, ScoreInput, ScoreOutput } from './internal.ts';
+import type { RankSales, SalesByDomainFn, ScoreInput, ScoreOutput } from './internal.ts';
 
 export type Weights = Record<string, number>;
 
@@ -101,9 +101,9 @@ export function weightsFor(hasSales: boolean, hasDecisions = false): Weights {
   return out;
 }
 
-/** CREEM affiliates that map to a source domain, summed per domain. testData is carried. */
+/** Affiliates that map to a source domain, summed per domain. testData and source ('demo' wins) are carried. */
 export const salesByDomain: SalesByDomainFn = (sales: AffiliateSales[]) => {
-  const out = new Map<string, SalesEvidence>();
+  const out = new Map<string, RankSales>();
   for (const a of sales) {
     if (!a.domain) continue;
     const domain = domainOf(a.domain) || a.domain.toLowerCase();
@@ -113,6 +113,8 @@ export const salesByDomain: SalesByDomainFn = (sales: AffiliateSales[]) => {
       prev.conversions += a.conversions;
       prev.earningsCents += a.earningsCents;
       prev.testData = prev.testData || a.testData;
+      if (a.source === 'demo') prev.source = 'demo';
+      else if (a.source && !prev.source) prev.source = a.source;
     } else {
       out.set(domain, {
         clicks: a.clicks,
@@ -120,11 +122,24 @@ export const salesByDomain: SalesByDomainFn = (sales: AffiliateSales[]) => {
         earningsCents: a.earningsCents,
         currency: a.currency,
         testData: a.testData,
+        ...(a.source ? { source: a.source } : {}),
       });
     }
   }
   return out;
 };
+
+/** Words after a sales figure: demo sales were made by the app, CREEM test sales are CREEM's test mode. */
+export function salesTag(ev: { testData: boolean; source?: DataSource }): string {
+  if (ev.source === 'demo') return ' (test data, not a real sale)';
+  return ev.testData ? ' (CREEM test data)' : '';
+}
+
+/** The plain SalesEvidence of the contract, without the internal source field. */
+export function contractSales(ev: RankSales): SalesEvidence {
+  const { source: _source, ...rest } = ev;
+  return rest;
+}
 
 /**
  * Sales value 0..1. A source with conversions gets at least 0.3, plus up to 0.7 by its share of
@@ -148,7 +163,7 @@ export type ScoreInputWithEvidence = ScoreInput & { evidence?: SourceEvidence[];
 export function scoreSource(
   input: ScoreInputWithEvidence,
   weights: Weights,
-  sales?: { evidence: SalesEvidence; value: number },
+  sales?: { evidence: RankSales; value: number },
 ): ScoreOutput {
   const m = input.metrics;
   const t = input.totals;
@@ -335,14 +350,14 @@ export function influenceFactor(citedIn: number, decisions: number): { value: nu
   };
 }
 
-function salesSentence(ev: SalesEvidence): string {
-  const tag = ev.testData ? ' (CREEM test data)' : ' (CREEM)';
+function salesSentence(ev: RankSales): string {
+  const tag = salesTag(ev) || ' (CREEM)';
   return `${ev.conversions} ${plural(ev.conversions, 'sale', 'sales')} from ${ev.clicks} ${plural(ev.clicks, 'click', 'clicks')}, earning ${money(ev.earningsCents, ev.currency)}${tag}.`;
 }
 
 // ---------- reasons ----------
 
-function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], sales?: SalesEvidence): string[] {
+function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], sales?: RankSales): string[] {
   const m = input.metrics;
   const t = input.totals;
   const datesSeen = m.timeline.filter((n) => n > 0).length;
@@ -377,7 +392,9 @@ function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], s
           : `In ${input.gapAppearances} of its ${m.appearances} appearances the customer was missing, so it reaches buyers the customer does not.`
         : undefined,
     sales: sales
-      ? `Through CREEM it brought ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} worth ${money(sales.earningsCents, sales.currency)}${sales.testData ? ' (test data)' : ''}.`
+      ? sales.source === 'demo'
+        ? `It brought ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} worth ${money(sales.earningsCents, sales.currency)}${salesTag(sales)}.`
+        : `Through CREEM it brought ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} worth ${money(sales.earningsCents, sales.currency)}${sales.testData ? ' (test data)' : ''}.`
       : undefined,
     influence: influenceReason(m.citedIn ?? 0, t.decisions ?? 0, input.citedQueries ?? []),
   };
@@ -444,7 +461,7 @@ function buildOffer(
   kind: SourceKind,
   score: number,
   breakdown: ScoreFactor[],
-  sales: SalesEvidence | undefined,
+  sales: RankSales | undefined,
   seen: { datesSeen: number; dateTotal: number },
 ): Offer | undefined {
   if (score < OFFER_FLOOR) return undefined;
@@ -473,7 +490,9 @@ function buildOffer(
         : `Bronze at ${tier.commissionPct} %: a score of ${score} is enough to test a partnership at a lower rate`;
   const why = top.length > 0 ? `, mainly because ${list(top)}.` : '.';
   const salesNote = sales && sales.conversions > 0
-    ? ` Its ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} through CREEM${sales.testData ? ' (test data)' : ''} support the rate.`
+    ? sales.source === 'demo'
+      ? ` Its ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')}${salesTag(sales)} support the rate.`
+      : ` Its ${sales.conversions} ${plural(sales.conversions, 'sale', 'sales')} through CREEM${sales.testData ? ' (test data)' : ''} support the rate.`
     : '';
   // A condition of the offer, not a claim about the site: open affiliation is a ground rule.
   const disclosure = ' The offer requires the partner to disclose the commission to its readers.';
