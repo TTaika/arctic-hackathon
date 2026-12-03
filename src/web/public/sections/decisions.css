@@ -1,0 +1,19 @@
+/* Styles for sections/decisions.js. Prefix classes with .decisions- */
+.decisions-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+.decisions-tiles .stat-value { font-size: 40px; }
+.decisions-summary { margin: 16px 0; font-size: 16px; max-width: 900px; }
+.decisions-bars { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; max-width: 720px; }
+.decisions-bar { display: grid; grid-template-columns: 200px 1fr 40px; gap: 10px; align-items: center; }
+.decisions-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decisions-bar.mine .decisions-bar-name { font-weight: 700; }
+.decisions-bar.mine .bar span { background: var(--owned); }
+.decisions-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
+.decisions-chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.decisions-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.decisions-list { display: flex; flex-direction: column; gap: 10px; }
+.decisions-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: #fff; }
+.decisions-item.won { border-left: 4px solid var(--owned); }
+.decisions-query { font-weight: 700; margin-bottom: 6px; }
+.decisions-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.decisions-quote { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--line); font-style: italic; }
+.decisions-cites { margin: 4px 0 0; padding-left: 20px; font-size: 14px; }

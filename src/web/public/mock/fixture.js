@@ -188,7 +188,7 @@ const urlFor = (def, page) => {
  * @param {{queryCount?: number, sourceDomains?: string[], density?: number, method?: string, seed?: number, focus?: object}} cfg
  */
 export function buildSimulation(cfg = {}) {
-  const { queryCount = 24, sourceDomains, density = 1, method = 'time-machine', seed = 7, focus } = cfg;
+  const { queryCount = 24, sourceDomains, density = 1, method = 'time-machine', seed = 7, focus, decisionLimit = Infinity, customerWins = true } = cfg;
   const rand = rng(seed);
   const queries = QUERIES.slice(0, queryCount);
   const defs = sourceDomains ? SOURCE_DEFS.filter((d) => sourceDomains.includes(d.domain)) : SOURCE_DEFS;
@@ -253,13 +253,92 @@ export function buildSimulation(cfg = {}) {
     stats: { planned, done, failed, empty, byMethod: { [method]: done } },
     notes,
     ...(focus ? { focus } : {}),
+    decisions: buildDecisions({ queries, dates: DATES, runs }, { limit: decisionLimit, customerWins }),
   };
+}
+
+// ---------- agent decisions ----------
+
+const PRODUCTS = [
+  { product: 'Matomo', domain: 'matomo.org' },
+  { product: 'Fathom', domain: 'usefathom.com' },
+  { product: 'Google Analytics', domain: 'google.com' },
+  { product: 'Simple Analytics', domain: 'simpleanalytics.com' },
+];
+const CUSTOMER = { product: 'Plausible', domain: 'plausible.io' };
+
+const WHY = {
+  directory: 'Listed the alternatives side by side, which gave a shortlist.',
+  'review-site': 'Review scores and pricing helped compare the options.',
+  forum: 'Real users described what they run and why.',
+  blog: 'A named author explained the trade-offs from experience.',
+  newsletter: 'A curated recommendation with a reason for each tool.',
+  'comparison-site': 'A comparison table with prices made the cheapest option clear.',
+  vendor: 'The vendor page stated features and pricing directly.',
+  video: 'A walkthrough showed the setup effort.',
+  news: 'A roundup ranked the tools by use case.',
+  docs: 'Documentation confirmed what the tool collects and how it runs.',
+  other: 'Background on what the tools do.',
+};
+
+const REASONING = [
+  (c, o) => `${c} came up in most of the pages I read, with a clear price and no consent banner needed. ${o} looked heavier for what was asked.`,
+  (c, o) => `The directories and the blog agreed that ${c} fits this need best. I kept ${o} as the fallback.`,
+  (c) => `Two pages recommended ${c} for exactly this use case, so I would start there.`,
+  (c, o) => `${c} was the simplest to set up according to the pages I read. ${o} needs more work to run.`,
+];
+
+export function buildDecisions(sim, { limit = Infinity, customerWins = true } = {}) {
+  const latest = sim.dates[sim.dates.length - 1];
+  const kinds = Object.fromEntries(SOURCE_DEFS.map((d) => [d.domain, d.kind]));
+  const out = [];
+  for (const q of sim.queries) {
+    if (q.intent === 'brand' || out.length >= limit) continue;
+    const run = sim.runs.find((r) => r.queryId === q.id && r.asOf === latest);
+    if (!run || run.error || !run.hits.length) continue;
+    const i = out.length;
+    const hits = run.hits.slice(0, 5);
+    const isNull = customerWins && i === 19;
+    const chosenIsCustomer = customerWins && i % 3 === 0 && i < 18;
+    const considersCustomer = chosenIsCustomer || (customerWins && i % 3 === 1 && i < 18);
+    const rival = PRODUCTS[i % PRODUCTS.length];
+    const others = [1, 2, 3].map((k) => PRODUCTS[(i + k) % PRODUCTS.length]);
+    const chosen = isNull ? null : chosenIsCustomer ? CUSTOMER : rival;
+    let considered = [...(considersCustomer ? [CUSTOMER] : []), ...(chosen && !chosenIsCustomer ? [chosen] : []), ...others];
+    considered = [...new Set(considered)].slice(0, 2 + (i % 3));
+    if (chosen && !considered.includes(chosen)) considered[considered.length - 1] = chosen;
+    const seen = new Set();
+    const citations = [];
+    for (const h of hits) {
+      if (seen.has(h.domain) || citations.length >= 1 + (i % 3)) continue;
+      seen.add(h.domain);
+      citations.push({ url: h.url, domain: h.domain, why: WHY[kinds[h.domain]] || WHY.other });
+    }
+    const alt = (considered.find((c) => c !== chosen) || { product: 'the others' }).product;
+    out.push({
+      queryId: q.id,
+      asOf: latest,
+      readUrls: hits.map((h) => h.url),
+      considered: considered.map((c) => c.product),
+      chosenProduct: chosen ? chosen.product : null,
+      chosenDomain: chosen ? chosen.domain : null,
+      customerConsidered: considered.includes(CUSTOMER),
+      customerChosen: chosenIsCustomer,
+      citations,
+      reasoning: chosen
+        ? REASONING[i % REASONING.length](chosen.product, alt)
+        : 'The pages I read were mostly general lists and did not say which tool fits this question, so I would not buy yet and would look for a hands-on review first.',
+    });
+  }
+  return out;
 }
 
 // ---------- ranking ----------
 
-const BASE_WEIGHTS = { reach: 0.25, position: 0.2, persistence: 0.15, relevance: 0.2, partnerFit: 0.2 };
-const SALES_WEIGHTS = { reach: 0.2, position: 0.15, persistence: 0.1, relevance: 0.15, partnerFit: 0.15, sales: 0.25 };
+const BASE_WEIGHTS = { reach: 0.2, position: 0.17, persistence: 0.13, relevance: 0.17, partnerFit: 0.15, influence: 0.18 };
+const SALES_WEIGHTS = { reach: 0.15, position: 0.12, persistence: 0.08, relevance: 0.12, partnerFit: 0.12, sales: 0.2, influence: 0.21 };
+const OLD_BASE = { reach: 0.25, position: 0.2, persistence: 0.15, relevance: 0.2, partnerFit: 0.2 };
+const OLD_SALES = { reach: 0.2, position: 0.15, persistence: 0.1, relevance: 0.15, partnerFit: 0.15, sales: 0.25 };
 
 function trendOf(timeline) {
   const n = timeline.length;
@@ -283,7 +362,12 @@ function weightsLine(w) {
  * Derives a RankingResult from a simulation. `sales` is AffiliateSales[] (with `domain`), optional.
  */
 export function rankSources(sim, sales) {
-  const weights = sales && sales.length ? SALES_WEIGHTS : BASE_WEIGHTS;
+  const hasDecisions = Boolean(sim.decisions && sim.decisions.length);
+  const withSales = Boolean(sales && sales.length);
+  const weights = hasDecisions ? (withSales ? SALES_WEIGHTS : BASE_WEIGHTS) : withSales ? OLD_SALES : OLD_BASE;
+  const citedBy = {};
+  for (const d of sim.decisions || []) for (const dom of new Set(d.citations.map((c) => c.domain))) citedBy[dom] = (citedBy[dom] || 0) + 1;
+  const maxCited = Math.max(1, ...Object.values(citedBy));
   const nq = sim.queries.length;
   const nd = sim.dates.length;
   const qById = Object.fromEntries(sim.queries.map((q) => [q.id, q]));
@@ -345,6 +429,7 @@ export function rankSources(sim, sales) {
       mentionsCompetitors: def.comps,
       partnerFit: def.cls === 'independent' ? def.fit : 0,
       ...(ps ? { partnerSignals: ps } : {}),
+      ...(hasDecisions ? { citedIn: citedBy[def.domain] || 0 } : {}),
       ...(sale
         ? { sales: { clicks: sale.clicks, conversions: sale.conversions, earningsCents: sale.earningsCents, currency: sale.currency, testData: true } }
         : {}),
@@ -366,13 +451,14 @@ export function rankSources(sim, sales) {
     let reasons = [];
     let offer;
     if (def.cls === 'independent') {
-      const values = { reach, position, persistence, relevance: def.rel, partnerFit: def.fit, sales: sale ? round2(sale.conversions / maxConv) : 0 };
+      const values = { reach, position, persistence, relevance: def.rel, partnerFit: def.fit, sales: sale ? round2(sale.conversions / maxConv) : 0, influence: round2((citedBy[def.domain] || 0) / maxCited) };
       const explain = {
         reach: `Appeared in ${queriesHit} of ${nq} simulated questions (${pct(reach)}).`,
         position: `Mean rank ${avgRank}, which is ${pct(position)} of the way to the top.`,
         persistence: `Showed up in ${dates} of ${nd} monthly snapshots (${pct(persistence)}).`,
         relevance: `Writes about ${PROFILE.category}: relevance ${def.rel}.`,
         partnerFit: def.fit >= 0.6 ? `Looks like a realistic partner (fit ${def.fit}): ${ps.hasIdentifiableOwner ? 'named owner' : 'no named owner'}, ${ps.disclosesAffiliation ? 'discloses affiliation' : 'no disclosure'}.` : `Partner fit is ${def.fit}: ${def.note}`,
+        influence: citedBy[def.domain] ? `Cited in ${citedBy[def.domain]} of ${sim.decisions.length} simulated purchases, so it shaped what the agent bought.` : 'No simulated purchase cited it.',
         sales: sale ? `${sale.conversions} test sale${sale.conversions === 1 ? '' : 's'} through its link (${(sale.earningsCents / 100).toFixed(2)} ${sale.currency}), the best result among invited sources is ${maxConv}.` : 'No sales through this source yet.',
       };
       breakdown = Object.entries(weights).map(([factor, weight]) => ({
@@ -425,7 +511,7 @@ export function rankSources(sim, sales) {
   const classOrder = { independent: 0, owned: 1, 'out-of-reach': 2 };
   sources.sort((a, b) => classOrder[a.class] - classOrder[b.class] || b.score - a.score || b.metrics.appearances - a.metrics.appearances);
 
-  return { visibility: visibilityOf(sim, sources, totalSearches), sources, ownedAdvice: sim.runs.length >= 200 ? OWNED_ADVICE : [], weights, notes: rankNotes(sim, sources, weights, sales) };
+  return { visibility: visibilityOf(sim, sources, totalSearches, sim.decisions), sources, ownedAdvice: sim.runs.length >= 200 ? OWNED_ADVICE : [], weights, notes: rankNotes(sim, sources, weights, sales) };
 }
 
 function rankNotes(sim, sources, weights, sales) {
@@ -437,7 +523,7 @@ function rankNotes(sim, sources, weights, sales) {
   return notes;
 }
 
-function visibilityOf(sim, sources, totalSearches) {
+function visibilityOf(sim, sources, totalSearches, decisions) {
   const ownedDomains = new Set(sources.filter((s) => s.class === 'owned').map((s) => s.domain));
   const okRuns = sim.runs.filter((r) => !r.error);
   const hasOwned = (r) => r.hits.some((h) => ownedDomains.has(h.domain));
@@ -463,7 +549,29 @@ function visibilityOf(sim, sources, totalSearches) {
   });
   const weakest = [...byIntent].filter((x) => x.searches).sort((a, b) => a.ownedShare - b.ownedShare)[0];
   const top = topCompetitors[0];
+  let purchases;
+  if (decisions && decisions.length) {
+    const counts = new Map();
+    for (const d of decisions) {
+      if (!d.chosenProduct) continue;
+      const c = counts.get(d.chosenProduct) || { product: d.chosenProduct, domain: d.chosenDomain, count: 0 };
+      c.count++;
+      counts.set(d.chosenProduct, c);
+    }
+    const topChosen = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+    const total = decisions.length;
+    const considered = decisions.filter((d) => d.customerConsidered).length;
+    const chosen = decisions.filter((d) => d.customerChosen).length;
+    purchases = {
+      total,
+      customerConsidered: considered,
+      customerChosen: chosen,
+      topChosen,
+      summary: `Across ${total} simulated purchases, Plausible was considered in ${considered} and chosen in ${chosen}.${topChosen[0] && topChosen[0].product !== 'Plausible' ? ` ${topChosen[0].product} was chosen most often (${topChosen[0].count}).` : ''}`,
+    };
+  }
   return {
+    ...(purchases ? { purchases } : {}),
     ownedShare,
     avgOwnedRank,
     byDate: sim.dates.map((asOf) => {

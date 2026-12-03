@@ -7,7 +7,8 @@ export function render(root, ctx) {
   const a = ctx.analysis;
   root.replaceChildren();
   if (!a || !a.ranking) return;
-  const ui = (ctx.ui.invite ??= { sending: false, error: null });
+  const ui = (ctx.ui.invite ??= { sending: false, error: null, drafts: {} });
+  ui.drafts ??= {};
   const bySource = new Map(a.ranking.sources.map((s) => [s.domain, s]));
   const selected = [...ctx.selected];
   const invites = a.invites ?? [];
@@ -29,6 +30,50 @@ export function render(root, ctx) {
       ui.error = e.message;
       ctx.rerender();
     }
+  }
+
+  async function draft(d) {
+    const st = (ui.drafts[d] ??= {});
+    st.busy = true;
+    st.error = null;
+    ctx.rerender();
+    try {
+      const o = await ctx.api.outreach(a.id, d);
+      st.busy = false;
+      st.outreach = o;
+      st.open = true;
+    } catch (e) {
+      st.busy = false;
+      st.error = e.message;
+    }
+    ctx.rerender();
+  }
+
+  async function copy(text, pre) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Draft copied.', 'ok');
+    } catch {
+      const r = document.createRange();
+      r.selectNodeContents(pre);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+      toast('Could not copy automatically. The text is selected: press Ctrl/Cmd+C.', 'error');
+    }
+  }
+
+  function draftPanel(st) {
+    const o = st.outreach;
+    const pre = h('pre', { class: 'invite-draft-body' }, o.body);
+    return h(
+      'div',
+      { class: 'invite-draft-panel' },
+      h('div', { class: 'small muted' }, 'Draft for you to send yourself. Nothing is sent.'),
+      h('div', {}, h('strong', {}, 'Subject: '), o.subject),
+      pre,
+      h('button', { onclick: () => copy(`Subject: ${o.subject}\n\n${o.body}`, pre) }, 'Copy'),
+    );
   }
 
   const sendBtn = h(
@@ -55,7 +100,7 @@ export function render(root, ctx) {
       h(
         'table',
         { class: 'invite-table' },
-        h('thead', {}, h('tr', {}, ...['Source', 'Offer', 'Real contact (shown, not mailed)', 'Status'].map((t) => h('th', {}, t)))),
+        h('thead', {}, h('tr', {}, ...['Source', 'Offer', 'Real contact (shown, not mailed)', 'Status', 'Message'].map((t) => h('th', {}, t)))),
         h(
           'tbody',
           {},
@@ -64,7 +109,19 @@ export function render(root, ctx) {
             const sig = s?.metrics.partnerSignals;
             const contact = sig?.contactEmail || sig?.contactUrl;
             const inv = invites.find((i) => i.domain === d);
-            return h(
+            const st = ui.drafts[d] ?? {};
+            const draftCell = h(
+              'td',
+              {},
+              h(
+                'button',
+                { disabled: !!st.busy, onclick: () => (st.outreach ? ((st.open = !st.open), ctx.rerender()) : draft(d)) },
+                st.busy ? 'Drafting…' : st.outreach ? (st.open ? 'Hide draft' : 'Show draft') : 'Draft message',
+              ),
+              st.outreach ? h('button', { disabled: !!st.busy, onclick: () => draft(d) }, 'Redo') : null,
+              st.error ? h('div', { class: 'invite-error small' }, `Draft failed: ${st.error}`) : null,
+            );
+            const main = h(
               'tr',
               {},
               h('td', {}, h('strong', {}, d), sig?.ownerName ? h('div', { class: 'muted small' }, sig.ownerName) : null),
@@ -77,7 +134,11 @@ export function render(root, ctx) {
               ),
               h('td', {}, contact ? h('span', { class: 'mono small' }, contact) : h('span', { class: 'muted' }, 'none found')),
               h('td', {}, inv ? badge(inv.status, inv.status) : h('span', { class: 'muted' }, 'not invited')),
+              draftCell,
             );
+            return st.outreach && st.open
+              ? [main, h('tr', { class: 'draft-row' }, h('td', { colspan: 5 }, draftPanel(st)))]
+              : main;
           }),
         ),
       ),
