@@ -52,7 +52,7 @@ function breakdownBlock(s) {
           h(
             'tr',
             {},
-            h('td', {}, h('span', { class: 'sources-dot', style: `background:${factorColor(f.factor)}` }), factorLabel(f.factor)),
+            h('td', { class: 'nowrap' }, h('span', { class: 'sources-dot', style: `background:${factorColor(f.factor)}` }), factorLabel(f.factor)),
             h('td', { class: 'num' }, pct(f.weight)),
             h('td', { class: 'num' }, num(f.value, 2)),
             h('td', { class: 'num' }, h('strong', {}, num(f.points, 1))),
@@ -96,7 +96,7 @@ function partnerBlock(s) {
     { class: 'sources-block' },
     h('h3', {}, 'Partner signals'),
     p ? null : h('p', { class: 'muted small' }, 'No page fetch result for this source.'),
-    h('dl', { class: 'sources-dl' }, items.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+    h('dl', { class: 'sources-dl' }, items.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
     p?.note ? h('p', { class: 'small muted' }, p.note) : null,
   );
 }
