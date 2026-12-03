@@ -14,7 +14,7 @@ Updated by the leader after every merge, contract change or new blocker. A new l
 - Outreach intro fix (creem 40de939) merged; top-3 drafts of CREEM, Verda, Keenable, Carrd are pre-drafted.
 - Contract v9: `ProductInput.ownedDomains` (extra owned domains, e.g. a former brand's site), merged into the profile in src/main.ts.
 - Contract version: v12. All wired in src/main.ts.
-- Last merge: main b0ff871 (pushed): UI a1670be, restyle in the creem.io look (warm off-white, Gasoek One + Geist from Google Fonts, hard bottom edges, peach buttons; brand stays LIFO). Style only. Check passes (270 tests), smoke passes. Checked by screenshot at 1440 px: main page, send popup, research area, start page. Revert with `git revert -m 1 b0ff871` if needed.
+- Last merge: main 78bcd06 (pushed): UI d487c6a, main-page cards filled with colour as on creem.io (read: blue, find: yellow, buy: peach, constant: lavender, best affiliates: green; "with affiliates" column in a white inset; big figures now Geist bold, not the display face). Before it b0ff871: restyle in the creem.io look (Gasoek One + Geist from Google Fonts; brand stays LIFO). CSS only. Check passes (270 tests), smoke passes. Checked by screenshot at 1440 px. Revert the colours with `git revert -m 1 78bcd06`.
 - Smoke test: passed at 40adbff.
 - Not yet merged: nothing. Open blockers: none. In progress: nothing.
 - QA: 9-step browser click-through of the simple page and the details on Carrd (1440x900) passed, no console errors or failed requests. Loading test sales took 102 s while four analyses ran: do not start an analysis during the demo. Screenshots: scratchpad/qa2/.
