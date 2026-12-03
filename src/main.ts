@@ -241,6 +241,19 @@ app.post('/api/analyses/:id/watch', async (c) => {
   return c.json(watch);
 });
 
+// Drafts the personal message that goes with a CREEM invitation. A human sends it.
+app.post('/api/analyses/:id/outreach', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.ranking || !a.profile) return c.json({ error: 'analysis not found or not ranked yet' }, 404);
+  const { domain } = (await c.req.json()) as { domain: string };
+  const source = a.ranking.sources.find((x) => x.domain === domain);
+  if (!source?.offer) return c.json({ error: 'this source has no offer' }, 400);
+  return c.json(await creem.draftOutreach(a.profile, source));
+});
+
+// A CREEM checkout for our own subscription.
+app.post('/api/creem/subscribe-checkout', async (c) => c.json(await creem.createSubscriptionCheckout()));
+
 app.get('/api/creem/status', async (c) => c.json(await creem.status()));
 
 app.post('/api/creem/test-checkout', async (c) => {
