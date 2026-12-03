@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { AffiliateSales, SourceMetrics } from '../../shared/types.ts';
 import type { ScoreInput } from './internal.ts';
-import { DEFAULT_WEIGHTS, evidenceConfidence, salesByDomain, salesValue, scoreSource, TIERS, weightsFor } from './score.ts';
+import {
+  DEFAULT_WEIGHTS,
+  evidenceConfidence,
+  OFFER_FLOOR,
+  salesByDomain,
+  salesValue,
+  scoreSource,
+  STRONG_SCORE,
+  TIERS,
+  weightsFor,
+} from './score.ts';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -312,5 +322,51 @@ describe('offers', () => {
     expect(midOut.offer).toBeUndefined();
     expect(scoreSource({ ...mid, kind: 'blog' }, w).offer).toBeDefined();
     expect(scoreSource({ ...strongInput, kind: 'vendor' }, w).offer?.tier).toBe('gold');
+    // Saying why there is no offer, with the score and the bar.
+    expect(midOut.reasons).toContain(
+      `No offer: a directory rarely runs affiliate deals, so a score of ${midOut.score} is not enough; it would need ${STRONG_SCORE}.`,
+    );
+    expect(midOut.reasons.length).toBeLessThanOrEqual(4);
+  });
+
+  it('says nothing about a missing offer when the score is below the floor for every kind', () => {
+    const weak = scoreSource(input({ kind: 'docs', gapCoverage: 0 }, { reach: 0.05, position: 0.1, persistence: 0.1, relevance: 0.1, partnerFit: 0.1, mentionsCompetitors: [] }), weightsFor(false));
+    expect(weak.score).toBeLessThan(OFFER_FLOOR);
+    expect(weak.reasons.some((r) => r.startsWith('No offer'))).toBe(false);
+  });
+
+  it('whenever a higher score gets a lower tier or no offer, a sentence says why', () => {
+    const w = weightsFor(false);
+    const kinds = ['blog', 'review-site', 'directory', 'docs', 'vendor'] as const;
+    const timelines = [
+      [3, 3, 3, 3, 3, 3, 3, 3],
+      [3, 3, 3, 3, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 9],
+      [1, 0, 1, 0, 1, 0, 1, 0],
+    ];
+    const outs = [];
+    for (const kind of kinds)
+      for (const timeline of timelines)
+        for (const v of [0.2, 0.35, 0.5, 0.65, 0.8, 1]) {
+          const datesSeen = timeline.filter((n) => n > 0).length;
+          const out = scoreSource(
+            input({ kind, gapCoverage: v, gapAppearances: 10 }, {
+              appearances: sum(timeline), reach: v, position: v, persistence: datesSeen / timeline.length,
+              timeline, relevance: v, partnerFit: v, mentionsCompetitors: [], mentionsCustomer: false,
+            }),
+            w,
+          );
+          outs.push({ kind, out });
+        }
+    const rank = (t?: string) => (t === 'gold' ? 3 : t === 'silver' ? 2 : t === 'bronze' ? 1 : 0);
+    let pairs = 0;
+    for (const a of outs)
+      for (const b of outs) {
+        if (a.out.score <= b.out.score || rank(a.out.offer?.tier) >= rank(b.out.offer?.tier)) continue;
+        pairs++;
+        const said = [a.out.offer?.reasoning ?? '', ...a.out.reasons].join(' ');
+        expect(said, `${a.kind} ${a.out.score} vs ${b.kind} ${b.out.score}`).toMatch(/Its score alone would mean|No offer:/);
+      }
+    expect(pairs).toBeGreaterThan(0);
   });
 });
