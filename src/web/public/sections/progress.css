@@ -1,0 +1,14 @@
+/* Styles for sections/progress.js. Prefix classes with .progress- */
+.progress-steps { list-style: none; display: flex; gap: 8px; padding: 0; margin: 0 0 16px; flex-wrap: wrap; }
+.progress-steps li { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; }
+.progress-steps li.is-current { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.progress-steps li.is-done { color: var(--ok); }
+.progress-dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #eef0f3; font-size: 12px; font-weight: 600; }
+.is-current .progress-dot { background: var(--accent); color: #fff; }
+.is-done .progress-dot { background: var(--ok-soft); }
+.progress-bar { height: 12px; margin-bottom: 6px; }
+.progress-bar > span { transition: width 0.4s; }
+.progress-summary { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.progress-methods { margin-top: 8px; }
+.progress-notes { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.progress-notes p { margin: 0; }

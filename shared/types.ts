@@ -78,6 +78,30 @@ export interface SearchRun {
   error?: string;
 }
 
+/**
+ * v4. One simulated purchase: a buying agent read the top results of one search and decided
+ * what to buy. This is the step after search, and it shows which sources shape the choice.
+ */
+export interface AgentDecision {
+  queryId: string;
+  /** Date of the search whose results the agent read (the latest simulated date). */
+  asOf: string;
+  /** The result pages the agent read, in rank order. */
+  readUrls: string[];
+  /** Products the agent weighed, as it named them. */
+  considered: string[];
+  /** The product it would buy, or null when the pages gave it no basis to decide. */
+  chosenProduct: string | null;
+  /** Domain of the chosen product's vendor, when the agent could tell. */
+  chosenDomain: string | null;
+  customerConsidered: boolean;
+  customerChosen: boolean;
+  /** The pages that shaped the decision (a subset of readUrls) and what each contributed. */
+  citations: { url: string; domain: string; why: string }[];
+  /** One to three sentences in the agent's words. */
+  reasoning: string;
+}
+
 export interface SimulationStats {
   planned: number;
   done: number;
@@ -99,6 +123,8 @@ export interface Simulation {
   notes: string[];
   /** The focus this simulation was steered by, if any. */
   focus?: Focus;
+  /** v4. Simulated purchases on the latest date, one per query that had results. */
+  decisions?: AgentDecision[];
 }
 
 export interface Progress {
@@ -115,6 +141,32 @@ export interface SimApi {
     queries: SimQuery[],
     opts: { dates: string[]; maxResults: number; focus?: Focus; onProgress?: (p: Progress) => void },
   ): Promise<Simulation>;
+  /** v4. Lets a buying agent read the latest results of each query and decide what to buy. */
+  simulateDecisions(sim: Simulation, opts?: { onProgress?: (p: Progress) => void }): Promise<AgentDecision[]>;
+}
+
+// ---------- watching (src/sim/monitors.ts, Keenable Monitors) ----------
+
+/** A new page a Keenable monitor found for the product's category after the analysis. */
+export interface WatchPage {
+  url: string;
+  domain: string;
+  title: string;
+  /** ISO time, or null when Keenable gave none. */
+  foundAt: string | null;
+  /** How the ranking classed this domain, or null when the simulation never saw it: a new source. */
+  knownAs: SourceClass | null;
+}
+
+/** The standing Keenable monitor that keeps watching the category between simulation rounds. */
+export interface Watch {
+  monitorId: string;
+  /** The plain-language topic the monitor watches. */
+  topic: string;
+  /** ISO time of the last read. */
+  checkedAt: string;
+  /** Newest first. Empty right after creation: a monitor only matches pages published later. */
+  pages: WatchPage[];
 }
 
 // ---------- ranking (src/rank) ----------
@@ -197,6 +249,8 @@ export interface SourceMetrics {
   partnerFit: number;
   partnerSignals?: PartnerSignals;
   sales?: SalesEvidence;
+  /** v4. Number of simulated purchases in which the agent cited this source. Absent without decisions. */
+  citedIn?: number;
 }
 
 export interface ScoreFactor {
@@ -260,6 +314,17 @@ export interface Visibility {
   topCompetitors: { domain: string; share: number }[];
   /** Two or three sentences. */
   summary: string;
+  /** v4. What the simulated buying agents bought. Absent when the simulation has no decisions. */
+  purchases?: {
+    /** Decisions on queries that do not name the customer's product. */
+    total: number;
+    customerConsidered: number;
+    customerChosen: number;
+    /** Most chosen products, best first. */
+    topChosen: { product: string; domain: string | null; count: number }[];
+    /** One or two sentences. */
+    summary: string;
+  };
 }
 
 export interface RankingResult {
@@ -354,6 +419,14 @@ export interface CreemStatus {
   error?: string;
 }
 
+/** A ready-to-send, personal message that goes with a CREEM invitation. Written for a human to send. */
+export interface Outreach {
+  domain: string;
+  subject: string;
+  /** Plain text. Names the evidence, states the offer, and asks the partner to disclose the commission. */
+  body: string;
+}
+
 export interface CreemApi {
   status(): Promise<CreemStatus>;
   sendInvites(reqs: InviteRequest[]): Promise<InviteResult[]>;
@@ -363,6 +436,10 @@ export interface CreemApi {
   getSales(): Promise<AffiliateSales[]>;
   /** A CREEM checkout for the demo product carrying the affiliate's code. Test mode only. */
   createTestCheckout(affiliateCode: string): Promise<{ checkoutUrl: string; mode: 'test' | 'live' }>;
+  /** v3. Drafts the personal message for one source from its ranking evidence and offer. Uses the LLM. */
+  draftOutreach(profile: ProductProfile, source: RankedSource): Promise<Outreach>;
+  /** v3. A CREEM checkout for our own subscription (the pricing in PLAN.md), so we sell ourselves through CREEM. */
+  createSubscriptionCheckout(): Promise<{ checkoutUrl: string; mode: 'test' | 'live' }>;
 }
 
 // ---------- analysis (src/main.ts, HTTP API) ----------
@@ -397,6 +474,8 @@ export interface Analysis {
   sales?: AffiliateSales[];
   /** Direction learned from sales, to steer the next round. */
   focus?: Focus;
+  /** Set once the category is watched by a Keenable monitor. */
+  watch?: Watch;
 }
 
 export interface AnalysisSummary {

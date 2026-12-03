@@ -1,6 +1,6 @@
 # Contract
 
-Version: v1
+Version: v4
 
 Only the leader edits this file. Workers request changes with a `[contract-change]` message.
 
@@ -14,7 +14,7 @@ All shapes live in `shared/types.ts`. That file is the source of truth; this pag
 |---|---|
 | `shared/env.ts` | Loads `.env` (also from a worktree). `env()`, `requireEnv()`. Import it first in every entry file. |
 | `shared/keenable.ts` | `search(query, {asOf?, maxResults?})`, `fetchPages(urls, {maxChars?})`, `timeMachineStatus()`. Cached, rate limited, retries. |
-| `shared/llm.ts` | `askJson<T>({system?, prompt, model?})`, `askText()`. Cached, 6 at a time. |
+| `shared/llm.ts` | `askJson<T>({system?, prompt, model?})`, `askText()`. Cached, 12 at a time (`LLM_CONCURRENCY`). |
 | `shared/domains.ts` | `domainOf(url)`, `sameSite(a, b)`. The only way to turn a URL into a source. |
 | `shared/cache.ts` | `cached()`, `limiter()`, `readJson()`, `writeJson()` under `data/` (gitignored). |
 
@@ -28,9 +28,9 @@ Each sector exports exactly these from its `index.ts`. `src/main.ts` calls nothi
 
 | Sector | Folder | Interface | Functions |
 |---|---|---|---|
-| Simulation | `src/sim/` | `SimApi` | `buildProfile`, `generateQueries`, `runSimulation` |
+| Simulation | `src/sim/` | `SimApi` | `buildProfile`, `generateQueries`, `runSimulation`, `simulateDecisions`; plus `watchCategory`, `monitorResults` from `src/sim/monitors.ts` |
 | Ranking | `src/rank/` | `RankApi` | `rankSources`, `computeFocus` |
-| CREEM | `src/creem/` | `CreemApi` | `status`, `sendInvites`, `listInvites`, `getSales`, `createTestCheckout` |
+| CREEM | `src/creem/` | `CreemApi` | `status`, `sendInvites`, `listInvites`, `getSales`, `createTestCheckout`, `draftOutreach`, `createSubscriptionCheckout` |
 | UI | `src/web/public/` | static files | Served at `/`. No build step, no CDN at run time. |
 
 ## Endpoints
@@ -46,6 +46,9 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 | `POST /api/analyses/:id/invites` | `{ domains: string[] }` | `InviteResult[]`. Sends CREEM invitations to aliases of `INVITE_INBOX`. |
 | `POST /api/analyses/:id/sync-sales` | | `{ invites, sales, focus, ranking }`. Reads CREEM, re-ranks with sales, computes the focus. |
 | `POST /api/analyses/:id/rerun` | | `201 { id }` of the next round, steered by the parent's `focus`. |
+| `POST /api/analyses/:id/watch` | | `Watch`. Creates or reuses one Keenable monitor for the category and returns the new pages it found. Call it again to refresh. Also stored as `analysis.watch`. |
+| `POST /api/analyses/:id/outreach` | `{ domain }` | `Outreach`. Drafts the personal message for that source. Wired once the CREEM sector delivers. |
+| `POST /api/creem/subscribe-checkout` | | `{ checkoutUrl, mode }` for our own subscription. Wired once the CREEM sector delivers. |
 | `GET /api/creem/status` | | `CreemStatus` |
 | `POST /api/creem/test-checkout` | `{ affiliateCode }` | `{ checkoutUrl, mode }` |
 
@@ -59,5 +62,8 @@ JSON over HTTP on port 3000. Errors are `{ "error": string }` with a 4xx or 5xx 
 
 ## Changelog
 
+- v4: simulated purchases. New type `AgentDecision`; `Simulation.decisions`, `SimApi.simulateDecisions`, `SourceMetrics.citedIn`, `Visibility.purchases`, score factor `influence`. All optional; additions only.
+- v3: `Outreach` type, `CreemApi.draftOutreach`, `CreemApi.createSubscriptionCheckout`, endpoints `POST /api/analyses/:id/outreach` and `POST /api/creem/subscribe-checkout`. Additions only.
+- v2: Keenable Monitors. New types `Watch`, `WatchPage`; `Analysis.watch`; endpoint `POST /api/analyses/:id/watch`. `keenable` SDK added. Nothing removed or changed.
 - v1: first full contract: types, shared code, sector functions, endpoints.
 - v0: empty template
