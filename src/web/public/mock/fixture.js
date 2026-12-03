@@ -500,12 +500,14 @@ export function makeSales(domains = SALES_DOMAINS) {
   ];
   // The first two invited sources convert; any others got no clicks.
   return domains.map((domain, i) => {
-    const s = i < 2 ? specs[i] : { name: domain, clicks: 0, conversions: 0, cents: 0, code: `REF-${String(i + 1).padStart(2, '0')}${domain.slice(0, 3).toUpperCase()}` };
+    const base = i < 2 ? specs[i] : { name: domain, clicks: 0, conversions: 0, cents: 0 };
+    const label = domain.split('.')[0].replace(/[^a-z0-9]/gi, '').toUpperCase();
+    const s = { ...base, code: `${label}-${String(1000 + ((i * 7919 + domain.length * 131) % 9000))}` };
     const slug = domain.replace(/[^a-z0-9]+/g, '-');
     return {
       affiliateId: `aff_mock_${slug}`,
       email: `invites+${slug}@example.com`,
-      name: { 'wpbeginner.com': 'Awesome Motive', 'selfh.st': 'Ethan Sholly' }[domain] || `${domain} team`,
+      name: SOURCE_DEFS.find((d) => d.domain === domain)?.owner || { 'wpbeginner.com': 'Awesome Motive', 'selfh.st': 'Ethan Sholly' }[domain] || domain,
       domain,
       status: 'active',
       referralCode: s.code,
@@ -536,9 +538,10 @@ export function makeFocus(round, sales) {
     const k = SOURCE_DEFS.find((d) => d.domain === s.domain)?.kind;
     if (k) kinds[k] = 1.5;
   }
+  const who = (s) => (s.name && s.name !== s.domain ? `${s.name} (${s.domain})` : s.domain);
   const reasons = [];
-  if (sold[0]) reasons.push(`${sold[0].name} (${sold[0].domain}) drove ${sold[0].conversions} test sales from "need" questions about cookie-free tracking, so round ${round} asks more of those.`);
-  if (sold[1]) reasons.push(`${sold[1].name} (${sold[1].domain}) converted ${sold[1].conversions} sales on GDPR questions; the GDPR topic gets more weight.`);
+  if (sold[0]) reasons.push(`${who(sold[0])} drove ${sold[0].conversions} test sales from "need" questions about cookie-free tracking, so round ${round} asks more of those.`);
+  if (sold[1]) reasons.push(`${who(sold[1])} converted ${sold[1].conversions} sales on GDPR questions; the GDPR topic gets more weight.`);
   if (idle.length) reasons.push(`${idle.map((s) => s.domain).join(', ')} got no clicks yet, so they get no extra weight in the next round.`);
   return {
     round,
