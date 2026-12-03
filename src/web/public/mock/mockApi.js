@@ -237,6 +237,33 @@ export function createMockApi(variant) {
       return startRun(rec.analysis, { rerun: true });
     },
 
+    watch: async (id) => {
+      await delay(400);
+      if (errorVariant) throw new Error('Keenable monitor could not be created: the monitors service answered HTTP 503 (mock error). Try again.');
+      const rec = lookup(id);
+      const a = rec.analysis;
+      const now = new Date();
+      if (!a.watch) {
+        a.watch = { monitorId: `mon_mock_${slug(a.id)}`, topic: (a.profile && a.profile.category) || a.input.name, checkedAt: now.toISOString(), pages: [] };
+        return clone(a.watch);
+      }
+      const w = a.watch;
+      rec.refreshes = (rec.refreshes || 0) + 1;
+      const known = a.ranking.sources.filter((s) => s.class === 'independent');
+      const k = known[(rec.refreshes - 1) % Math.max(1, known.length)];
+      const ago = (h) => new Date(now.getTime() - h * 3600e3).toISOString();
+      const n = rec.refreshes;
+      const fresh = [
+        { url: `https://newmetrics-blog.example/posts/privacy-analytics-roundup-${n}`, domain: 'newmetrics-blog.example', title: 'Privacy-first analytics tools worth trying this year', foundAt: ago(5), knownAs: null },
+        ...(k ? [{ url: `https://${k.domain}/new/analytics-update-${n}`, domain: k.domain, title: `Updated: cookieless analytics compared (${n})`, foundAt: ago(20), knownAs: 'independent' }] : []),
+        { url: `https://dev-notes.example/gdpr-analytics-without-banners-${n}`, domain: 'dev-notes.example', title: 'GDPR analytics without a cookie banner', foundAt: null, knownAs: null },
+      ];
+      const added = thin ? fresh.slice(0, w.pages.length ? 0 : 1) : fresh;
+      w.pages = [...added, ...w.pages];
+      w.checkedAt = now.toISOString();
+      return clone(w);
+    },
+
     creemStatus,
 
     testCheckout: async (affiliateCode) => {
