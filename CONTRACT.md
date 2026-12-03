@@ -14,7 +14,7 @@ All shapes live in `shared/types.ts`. That file is the source of truth; this pag
 |---|---|
 | `shared/env.ts` | Loads `.env` (also from a worktree). `env()`, `requireEnv()`. Import it first in every entry file. |
 | `shared/keenable.ts` | `search(query, {asOf?, maxResults?})`, `fetchPages(urls, {maxChars?})`, `timeMachineStatus()`. Cached, rate limited, retries. |
-| `shared/llm.ts` | `askJson<T>({system?, prompt, model?})`, `askText()`. Cached, 6 at a time. |
+| `shared/llm.ts` | `askJson<T>({system?, prompt, model?})`, `askText()`. Cached, 12 at a time (`LLM_CONCURRENCY`). |
 | `shared/domains.ts` | `domainOf(url)`, `sameSite(a, b)`. The only way to turn a URL into a source. |
 | `shared/cache.ts` | `cached()`, `limiter()`, `readJson()`, `writeJson()` under `data/` (gitignored). |
 
