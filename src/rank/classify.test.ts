@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProductProfile } from '../../shared/types.ts';
 import type { AskOptions } from '../../shared/llm.ts';
 import type { Aggregate } from './internal.ts';
-import { classifyByRules, makeClassifier, ownsDomain, parseClassification, salvageJson } from './classify.ts';
+import { classifyByRules, COPY_REASON, makeClassifier, ownsDomain, parseClassification, salvageJson } from './classify.ts';
 
 const profile: ProductProfile = {
   name: 'Plausible',
@@ -99,8 +99,23 @@ describe('parseClassification', () => {
   it('survives garbage', () => {
     const g = parseClassification('nonsense', ['x.com'], []);
     expect(g.get('x.com')?.decidedBy).toBe('fallback');
-    const arr = parseClassification([{ domain: 'x.com', class: 'owned', classReason: 'Its own.' }], ['x.com'], []);
-    expect(arr.get('x.com')?.class).toBe('owned');
+    const arr = parseClassification([{ domain: 'x.com', class: 'independent', classReason: 'A blog.' }], ['x.com'], []);
+    expect(arr.get('x.com')?.class).toBe('independent');
+  });
+  it('never lets the model mark a source owned: a mirror or proxy is an out-of-reach copy', () => {
+    const answer = [
+      { domain: 'sqlc.dev', class: 'owned', classReason: 'Served through a proxy of the Plausible docs.', kind: 'docs' },
+      { domain: 'supportpages.io', class: 'owned', classReason: 'Hosted on its support subdomain.' },
+    ];
+    const m = parseClassification(answer, ['sqlc.dev', 'supportpages.io'], []);
+    for (const d of ['sqlc.dev', 'supportpages.io']) {
+      expect(m.get(d)?.class).toBe('out-of-reach');
+      expect(m.get(d)?.classReason).toContain(COPY_REASON);
+      expect(m.get(d)?.decidedBy).toBe('llm');
+    }
+    expect(m.get('sqlc.dev')?.classReason).toContain('proxy of the Plausible docs');
+    // Only profile.ownedDomains makes a source owned.
+    expect(classifyByRules(profile, 'sqlc.dev')).toBeNull();
   });
 });
 
