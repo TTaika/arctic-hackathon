@@ -28,7 +28,7 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   if (fallbacks) notes.push(`${fallbacks} sources could not be classified by the model and got a cautious default.`);
 
   const sales = salesByDomain(opts.sales ?? []);
-  const weights = weightsFor(sales.size > 0);
+  const weights = weightsFor(sales.size > 0, (totals.decisions ?? 0) > 0);
   const maxEarnings = Math.max(0, ...[...sales.values()].map((s) => s.earningsCents));
 
   const metricsFor = (a: Aggregate, c: Classification | undefined, p: PartnerResult | undefined): SourceMetrics => ({
@@ -53,6 +53,7 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
         totals,
         inspected: p?.inspected ?? false,
         evidence: a.evidence,
+        citedQueries: a.citedBy,
       },
       weights,
       ev ? { evidence: ev, value: salesValue(ev, maxEarnings) } : undefined,

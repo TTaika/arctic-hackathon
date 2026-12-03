@@ -1,5 +1,6 @@
 // Pure visibility picture and rule-based advice for the customer's own pages. No network, no LLM.
 import { ownsDomain } from './classify.ts';
+import { computePurchases } from './decisions.ts';
 import type {
   OwnedAdvice,
   QueryIntent,
@@ -100,6 +101,7 @@ export const computeVisibility: VisibilityFn = (sim, classOf) => {
   const ownedShare = runs.length ? withOwned.length / runs.length : 0;
   const avgOwnedRank = withOwned.length ? Math.round((withOwned.reduce((s, r) => s + r, 0) / withOwned.length) * 10) / 10 : null;
 
+  const purchases = computePurchases(sim);
   return {
     ownedShare,
     avgOwnedRank,
@@ -108,6 +110,7 @@ export const computeVisibility: VisibilityFn = (sim, classOf) => {
     byClass,
     topCompetitors,
     summary: summarize(sim, runs.length, withOwned.length, avgOwnedRank, byIntent, byClass, topCompetitors),
+    ...(purchases ? { purchases } : {}),
   };
 };
 

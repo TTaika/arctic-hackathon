@@ -37,6 +37,8 @@ export interface Aggregate {
   gapCoverage: number;
   /** Number of its appearances in such searches. */
   gapAppearances: number;
+  /** v4. Texts of the queries whose simulated purchase cited it. Absent without decisions. */
+  citedBy?: string[];
 }
 
 /** Totals the scoring sentences need ("14 of 24 queries"). */
@@ -47,6 +49,8 @@ export interface SimTotals {
   dates: number;
   /** Searches in which no owned domain appeared. */
   gapSearches: number;
+  /** v4. Number of simulated purchases. Absent without decisions. */
+  decisions?: number;
 }
 
 /** classify.ts output per domain. */

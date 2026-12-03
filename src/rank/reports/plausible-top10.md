@@ -347,7 +347,7 @@ Weights: reach 0.25, persistence 0.25, position 0.15, relevance 0.15, partnerFit
 - It covers competitors such as Fathom Analytics, so the category fits.
 - It was there on 7 of 12 dates from 2026-01-01 to 2026-07-01, fading.
 - It is run by spekulatius and recommends products.
-- When it appears it ranks 7 on average and reached rank 4, but it was seen only 10 times.
+- No offer: a directory rarely runs affiliate deals, so a score of 34 is not enough; it would need 55.
 
 **Offer:** none
 
