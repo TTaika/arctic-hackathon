@@ -131,3 +131,6 @@ tr:last-child td { border-bottom: 0; }
 
 /* Section-specific styles live in sections/<name>.css. */
 .demo-banner { background: var(--test-soft); color: var(--test); border: 1px solid #dcc7f3; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 12px; }
+.details-toggle { display: flex; justify-content: center; padding: 4px 0; }
+.details-toggle[hidden], .steps[hidden] { display: none; }
+.details-toggle button { min-width: 200px; }

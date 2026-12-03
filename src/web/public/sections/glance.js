@@ -1,6 +1,6 @@
 // Section: At a glance (contract v8). The headline numbers from analysis.opportunity.
 // Hidden when the server does not send `opportunity` (old servers, unfinished analyses).
-import { h, sectionHead, badge } from '../ui.js';
+import { h, badge } from '../ui.js';
 
 /** Whole-number percent. */
 const p = (v) => `${Math.round((v || 0) * 100)} %`;
@@ -78,7 +78,9 @@ function howManyBuy(b) {
 }
 
 function bestAffiliates(o, ctx) {
-  const top = (o.best || []).slice(0, 5);
+  const top = o.best || [];
+  // The first reason sentence of each source, from the ranking.
+  const reasonOf = new Map((ctx.analysis?.ranking?.sources || []).map((s) => [s.domain, (s.reasons || [])[0]]));
   // Bars scale by the searches a source appears in; the part without any own page is drawn stronger.
   const max = Math.max(1, ...top.map((b) => b.searches || 0));
   const barOf = (b) => {
@@ -106,6 +108,7 @@ function bestAffiliates(o, ctx) {
               h('div', { class: 'glance-best-offer' }, badge(b.tier, b.tier), ` ${b.commissionPct} %`),
               barOf(b),
               h('div', { class: 'small muted' }, `in ${n(b.searches)} searches · ${n(b.addedSearches)} of them without you`),
+              reasonOf.get(b.domain) ? h('p', { class: 'glance-best-reason' }, reasonOf.get(b.domain)) : null,
             ),
           ),
         )
@@ -122,14 +125,13 @@ export function render(root, ctx) {
   root.replaceChildren();
   const o = ctx.analysis?.opportunity;
   if (!o?.results || !o?.found) return;
+  // No section title: the three parts carry their own.
   root.append(
-    sectionHead('0 · At a glance', 'At a glance', 'The headline numbers, counted from the simulated searches and purchases below.'),
     h(
       'div',
-      { class: 'grid grid-2' },
+      { class: 'glance' },
       whatAgentsRead(o.results),
-      howManyFind(o.found),
-      o.bought ? howManyBuy(o.bought) : null,
+      h('div', { class: 'grid grid-2' }, howManyFind(o.found), o.bought ? howManyBuy(o.bought) : null),
       bestAffiliates(o, ctx),
     ),
   );
