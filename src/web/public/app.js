@@ -207,7 +207,10 @@ function renderAll() {
   renderNav();
 }
 
-/** The one "Show details" / "Hide details" button between the summary and the detail sections. */
+/**
+ * The one "Research & sources" button between the summary and the detail sections. While the
+ * details are open, the caption that qualifies the summary's "up to" numbers sits right under it.
+ */
 function renderDetailsToggle() {
   const el = document.getElementById('details-toggle');
   el.replaceChildren();
@@ -217,8 +220,17 @@ function renderDetailsToggle() {
     h(
       'button',
       { class: state.details ? '' : 'primary', 'aria-expanded': String(state.details), onclick: () => setDetails(!state.details) },
-      state.details ? 'Hide details' : 'Show details',
+      state.details ? 'Hide research & sources' : 'Research & sources',
     ),
+    ...(state.details
+      ? [
+          h(
+            'p',
+            { class: 'small muted details-caption' },
+            'Upper bound, counted from the searches: it assumes each proposed affiliate covers you on the pages agents already read. Not a sales forecast.',
+          ),
+        ]
+      : []),
   );
 }
 
