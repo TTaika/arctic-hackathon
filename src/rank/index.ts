@@ -8,8 +8,11 @@ import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, salesByDomain, salesValue, scor
 import { adviseOwned, computeVisibility } from './visibility.ts';
 import type { Aggregate, Classification, PartnerResult } from './internal.ts';
 
-/** How many independent candidates get their pages read for partner fit. */
-const INSPECT_TOP = 20;
+/**
+ * How many independent candidates get their pages read for partner fit. Generous, because page
+ * reading also unmasks unlisted competitors, which then leave the list.
+ */
+const INSPECT_TOP = 30;
 
 export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   const progress = opts.onProgress ?? (() => {});
@@ -20,7 +23,7 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   const classes = await classifySources(sim.profile, aggregates, (p) =>
     progress({ ...p, label: `Classifying sources: ${p.label}` }),
   );
-  const classOf = (d: string): SourceClass => classes.get(d)?.class ?? 'independent';
+  let classOf = (d: string): SourceClass => classes.get(d)?.class ?? 'independent';
   const fallbacks = [...classes.values()].filter((c) => c.decidedBy === 'fallback').length;
   if (fallbacks) notes.push(`${fallbacks} sources could not be classified by the model and got a cautious default.`);
 
@@ -67,6 +70,18 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   const partners = await inspectPartners(sim.profile, candidates, (p) =>
     progress({ ...p, label: `Partner fit: ${p.label}` }),
   );
+  // A candidate whose own pages show it sells a product in the category is a competitor, not a partner.
+  const demoted = new Map<string, string>();
+  for (const [domain, p] of partners) {
+    if (p.sellsCompetingProduct) demoted.set(domain, p.vendorReason || 'Its pages show it sells a competing product.');
+  }
+  if (demoted.size) {
+    const before = classOf;
+    classOf = (d) => (demoted.has(d) ? 'out-of-reach' : before(d));
+    notes.push(
+      `Reading their pages showed ${demoted.size} candidates sell a competing product (${[...demoted.keys()].slice(0, 6).join(', ')}${demoted.size > 6 ? ', ...' : ''}); they were moved to out-of-reach.`,
+    );
+  }
   if (independents.length > candidates.length) {
     notes.push(
       `Pages were read for the top ${candidates.length} of ${independents.length} independent sources; the others use an assumed partner fit of ${UNINSPECTED_FIT}.`,
@@ -81,8 +96,8 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
     return {
       domain: a.domain,
       class: cls,
-      classReason: c?.classReason ?? 'Not classified.',
-      kind: c?.kind ?? 'other',
+      classReason: demoted.get(a.domain) ?? c?.classReason ?? 'Not classified.',
+      kind: demoted.has(a.domain) ? 'vendor' : (c?.kind ?? 'other'),
       metrics: metricsFor(a, c, p),
       score: s?.score ?? 0,
       breakdown: s?.breakdown ?? [],
