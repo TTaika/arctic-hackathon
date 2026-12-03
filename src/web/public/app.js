@@ -16,6 +16,7 @@ import * as invite from './sections/invite.js';
 import * as sales from './sections/sales.js';
 import * as owned from './sections/owned.js';
 import * as health from './sections/health.js';
+import * as pricing from './sections/pricing.js';
 
 const SECTIONS = [
   ['start', start, 'Product'],
@@ -26,6 +27,7 @@ const SECTIONS = [
   ['invite', invite, 'Invite'],
   ['sales', sales, 'Sales'],
   ['owned', owned, 'Own pages'],
+  ['pricing', pricing, 'Pricing'],
 ];
 
 const state = {
