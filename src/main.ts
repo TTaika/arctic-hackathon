@@ -38,6 +38,12 @@ for (const id of index) {
   analyses.set(id, a);
 }
 
+/** Before this process has made a dated search: true when a stored analysis already used Time Machine, else null. */
+function timeMachineSeen(): boolean | null {
+  for (const a of analyses.values()) if ((a.simulation?.stats.byMethod['time-machine'] ?? 0) > 0) return true;
+  return null;
+}
+
 function save(a: Analysis) {
   analyses.set(a.id, a);
   writeJson(`analyses/${a.id}.json`, a);
@@ -147,7 +153,7 @@ app.onError((err, c) => {
 app.get('/api/health', async (c) =>
   c.json({
     ok: true,
-    keenable: { key: Boolean(env('KEENABLE_API_KEY')), timeMachine: timeMachineStatus() },
+    keenable: { key: Boolean(env('KEENABLE_API_KEY')), timeMachine: timeMachineStatus() ?? timeMachineSeen() },
     llm: llmConfigured(),
     creem: await creem.status().catch((e) => ({ configured: false, mode: 'test', error: (e as Error).message })),
     inviteInbox: Boolean(env('INVITE_INBOX')),
