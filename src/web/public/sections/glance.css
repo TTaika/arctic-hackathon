@@ -26,7 +26,7 @@
 .glance-col { display: flex; flex-direction: column; gap: clamp(10px, 1.4vw, 22px); }
 .glance-col-title { font-size: clamp(13px, 1.05vw, 16px); font-weight: 600; color: var(--muted); line-height: 1.35; min-height: 2.7em; }
 .glance-fig-label { font-size: clamp(13px, 1.05vw, 16px); color: var(--muted); }
-.glance-fig-value { font-size: clamp(30px, 3.3vw, 48px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.glance-fig-value { font-size: clamp(30px, 3.3vw, 48px); line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .glance-fig-note { font-size: clamp(12px, 0.95vw, 15px); color: var(--muted); margin: 0; }
 .glance-foot { display: flex; flex-direction: column; gap: 4px; }
 .glance-gain { font-size: clamp(14px, 1.15vw, 17px); font-weight: 600; margin: 0; }
@@ -34,12 +34,12 @@
 
 /* "Draft message & send" popup. */
 .glance-modal { position: fixed; inset: 0; z-index: 50; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; }
-.glance-modal-box { background: var(--panel); border-radius: var(--radius); padding: 20px 24px; width: min(760px, 100%); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-lg); }
+.glance-modal-box { background: var(--panel); border: 1px solid var(--violet); border-radius: var(--radius); padding: 20px 24px; width: min(760px, 100%); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-lg); }
 .glance-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .glance-modal-text { width: 100%; font: 14px/1.5 var(--font); resize: vertical; }
 .glance-modal-result:empty { display: none; }
 
 /* v12: the measured constant, one full-width band between the cards and Best affiliates. */
-.glance-band { border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(14px, 1.4vw, 22px) clamp(16px, 1.6vw, 26px); background: var(--accent-soft); text-align: center; }
+.glance-band { border: 1px solid var(--violet); box-shadow: var(--edge-violet); border-radius: var(--radius); padding: clamp(14px, 1.4vw, 22px) clamp(16px, 1.6vw, 26px); background: var(--accent-soft); text-align: center; }
 .glance-band-line { font-size: clamp(17px, 1.6vw, 24px); margin: 0 0 4px; line-height: 1.35; }
-.glance-band-line strong { color: var(--accent); white-space: nowrap; }
+.glance-band-line strong { color: var(--ink); white-space: nowrap; }

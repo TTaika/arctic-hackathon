@@ -4,6 +4,6 @@
 .trend-track { display: inline-block; width: 100px; height: 8px; border-radius: var(--radius-pill); background: var(--track); overflow: hidden; }
 .trend-bar { display: block; height: 100%; border-radius: var(--radius-pill); }
 .trend-cell > :last-child { min-width: 3.2em; text-align: right; }
-.trend-bar-0 { background: var(--owned); opacity: 0.45; }
-.trend-bar-1 { background: var(--accent); opacity: 0.7; }
+.trend-bar-0 { background: var(--lavender); }
+.trend-bar-1 { background: var(--violet); }
 .trend-bar-2 { background: var(--ok); }
