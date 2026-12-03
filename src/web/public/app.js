@@ -46,9 +46,29 @@ const state = {
   loadError: null,
   selected: new Set(),
   ui: {},
+  /** Detail sections open (?details=1). The default view of a finished analysis is the summary only. */
+  details: new URLSearchParams(location.search).get('details') === '1',
 };
 
+/** Always shown: the product line and the summary. Every other section is a detail. */
+const SUMMARY = new Set(['start', 'glance']);
+
 let pollTimer = null;
+
+/**
+ * The summary view applies to a finished analysis that has headline numbers. Running analyses keep
+ * their progress view; analyses without `opportunity` (old servers) show every section as before.
+ */
+function summaryMode() {
+  const a = state.analysis;
+  return Boolean(a && a.status === 'done' && a.opportunity);
+}
+
+function setDetails(open) {
+  state.details = open;
+  history.replaceState(history.state, '', urlWith({ details: open ? '1' : null }));
+  renderAll();
+}
 
 function urlWith(params) {
   const u = new URL(location.href);
@@ -104,8 +124,14 @@ const ctx = {
     renderAll();
   },
   rerender: () => renderAll(),
-  /** Scroll to a section by name, e.g. ctx.scrollTo('sources'). */
-  scrollTo: (name) => document.getElementById(`sec-${name}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  /** Scroll to a section by name, e.g. ctx.scrollTo('sources'). Opens the details first if it is one. */
+  scrollTo: (name) => {
+    if (!SUMMARY.has(name) && summaryMode() && !state.details) setDetails(true);
+    document.getElementById(`sec-${name}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+  get detailsOpen() {
+    return state.details;
+  },
 };
 
 async function openAnalysis(id, push = true) {
@@ -144,10 +170,15 @@ function renderBanner() {
 
 function renderNav() {
   const nav = document.getElementById('steps');
+  // In the summary view there is no nav row; it lists the detail sections only while they are open.
+  const showNav = !summaryMode() || state.details;
+  nav.hidden = !showNav;
   nav.replaceChildren(
-    ...SECTIONS.filter(([name]) => document.getElementById(`sec-${name}`)?.childElementCount).map(([name, , label]) =>
-      h('a', { href: `#sec-${name}`, onclick: (e) => (e.preventDefault(), ctx.scrollTo(name)) }, label),
-    ),
+    ...(showNav
+      ? SECTIONS.filter(([name]) => !SUMMARY.has(name) && !document.getElementById(`sec-${name}`)?.hidden).map(([name, , label]) =>
+          h('a', { href: `#sec-${name}`, onclick: (e) => (e.preventDefault(), ctx.scrollTo(name)) }, label),
+        )
+      : []),
   );
   const right = document.getElementById('topbar-right');
   const a = state.analysis;
@@ -169,10 +200,26 @@ function renderAll() {
       console.error(`section ${name} failed`, e);
       root.replaceChildren(errorBox(`The ${name} section could not render`, e.message));
     }
-    root.hidden = !root.childElementCount;
+    root.hidden = !root.childElementCount || (summaryMode() && !state.details && !SUMMARY.has(name));
   }
+  renderDetailsToggle();
   numberSteps();
   renderNav();
+}
+
+/** The one "Show details" / "Hide details" button between the summary and the detail sections. */
+function renderDetailsToggle() {
+  const el = document.getElementById('details-toggle');
+  el.replaceChildren();
+  el.hidden = !summaryMode();
+  if (el.hidden) return;
+  el.append(
+    h(
+      'button',
+      { class: state.details ? '' : 'primary', 'aria-expanded': String(state.details), onclick: () => setDetails(!state.details) },
+      state.details ? 'Hide details' : 'Show details',
+    ),
+  );
 }
 
 window.addEventListener('popstate', () => {
@@ -196,6 +243,12 @@ function numberSteps() {
   for (const [name] of SECTIONS) {
     const root = document.getElementById(`sec-${name}`);
     if (root.hidden) continue;
+    if (summaryMode() && SUMMARY.has(name)) {
+      // The summary carries no step numbers.
+      const eb = root.querySelector('.eyebrow');
+      if (eb) eb.textContent = eb.textContent.replace(/^\s*\d+\s*·\s*/, '');
+      continue;
+    }
     n++;
     const eyebrow = root.querySelector('.eyebrow');
     if (eyebrow) eyebrow.textContent = `${n} · ${eyebrow.textContent.replace(/^\s*\d+\s*·\s*/, '')}`;

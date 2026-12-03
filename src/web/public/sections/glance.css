@@ -1,4 +1,5 @@
 /* Styles for sections/glance.js. Prefix classes with .glance- */
+.glance { display: flex; flex-direction: column; gap: 16px; }
 .glance-card h3 { margin-bottom: 6px; }
 .glance-stack { display: flex; height: 24px; border-radius: 6px; overflow: hidden; margin: 12px 0; background: #eef0f3; }
 .glance-stack span { display: block; height: 100%; }
@@ -10,10 +11,13 @@
 .glance-up { color: var(--ok); }
 .glance-gain { font-weight: 600; margin: 4px 0; }
 .glance-caption { margin-top: 8px; font-style: italic; }
-.glance-best { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; }
-.glance-best-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1.4fr); gap: 2px 12px; align-items: center; }
+
+/* Best affiliates: one row per source, the first reason sentence underneath. */
+.glance-best { display: flex; flex-direction: column; gap: 14px; margin: 8px 0 12px; }
+.glance-best-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1.2fr) 300px; gap: 4px 12px; align-items: center; }
 .glance-best-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glance-best-offer { white-space: nowrap; }
-.glance-best-row > .small { grid-column: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.glance-bar-all { background: color-mix(in srgb, var(--accent) 35%, transparent) !important; display: block; height: 100%; }
+.glance-best-row > .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glance-best-reason { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--muted); }
+.glance-bar-all { display: block; height: 100%; background: color-mix(in srgb, var(--accent) 35%, transparent) !important; }
 .glance-bar-all i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
