@@ -105,6 +105,27 @@ function howManyBuy(b, f) {
 }
 
 /**
+ * v12. The measured constant for the pitch: how much more often the agent buys when it finds the
+ * product's own pages. Null without `basis` or when the not-found rate is 0 (no ratio).
+ */
+function foundVsNotFound(basis) {
+  if (!basis || !(basis.boughtWhenNotFound > 0)) return null;
+  const ratio = (basis.boughtWhenFound / basis.boughtWhenNotFound).toFixed(1);
+  return h(
+    'div',
+    { class: 'glance-band' },
+    h(
+      'p',
+      { class: 'glance-band-line' },
+      'An agent that finds your own pages buys ',
+      h('strong', {}, `${ratio}× as often`),
+      `: ${p(basis.boughtWhenFound)} of purchases against ${p(basis.boughtWhenNotFound)}.`,
+    ),
+    h('p', { class: 'glance-fig-note' }, `Measured over ${n(basis.purchases)} simulated purchases of ${n(basis.products)} product${basis.products === 1 ? '' : 's'}.`),
+  );
+}
+
+/**
  * The sentence that qualifies the buy card's estimate. Shown in the details area (app.js), next to
  * the "Upper bound" caption, so the summary stays short. Null without the numbers it needs.
  */
@@ -112,6 +133,7 @@ export function buyEstimateNote(o) {
   const b = o?.bought;
   const f = o?.found;
   if (!b?.withAffiliates || !f) return null;
+  if (b.basis) return 'Purchases with affiliates are an estimate: each search the affiliates add counts with the measured difference between finding and not finding your pages.';
   const searchGain = Math.round((f.withAffiliatesShare - f.nowShare) * 100);
   return `Estimate from simulated buying agents: the affiliates add you to ${searchGain} % more searches, and the agent buys at today's rate when it considers you (${n(b.now)} of ${n(b.considered)}).`;
 }
@@ -178,6 +200,7 @@ export function render(root, ctx) {
       { class: 'glance' },
       whatAgentsRead(o.results),
       h('div', { class: 'grid grid-2' }, howManyFind(o.found), o.bought ? howManyBuy(o.bought, o.found) : null),
+      foundVsNotFound(o.bought?.basis),
       bestAffiliates(o, ctx),
     ),
   );

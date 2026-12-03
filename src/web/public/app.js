@@ -21,6 +21,7 @@ import * as watch from './sections/watch.js';
 import * as decisions from './sections/decisions.js';
 import * as glance from './sections/glance.js';
 import { buyEstimateNote } from './sections/glance.js';
+import * as trend from './sections/trend.js';
 
 const SECTIONS = [
   ['start', start, 'Product'],
@@ -28,6 +29,7 @@ const SECTIONS = [
   ['progress', progress, 'Simulation'],
   ['visibility', visibility, 'Visibility'],
   ['decisions', decisions, 'Purchases'],
+  ['trend', trend, 'Bought over time'],
   ['timeline', timeline, 'Over time'],
   ['sources', sources, 'Sources'],
   ['invite', invite, 'Invite'],
