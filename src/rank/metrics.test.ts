@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { QueryIntent, SearchRun, SimQuery, Simulation } from '../../shared/types.ts';
-import { aggregate, isOwnedDomain, positionOf, trendOf } from './metrics.ts';
+import { aggregate, isGone, isOwnedDomain, positionOf, recencyWeights, recentPersistence, trendOf, turnoverNote } from './metrics.ts';
 
 function makeSim(
   queries: { id: string; intent?: QueryIntent; topic?: string; namesProduct?: boolean }[],
@@ -47,8 +47,54 @@ function makeSim(
 
 describe('trendOf', () => {
   it('one-off when seen on one date', () => {
-    expect(trendOf([0, 0, 3, 0, 0, 0])).toBe('one-off');
+    expect(trendOf([0, 0, 0, 3, 0, 0])).toBe('one-off');
     expect(trendOf([0, 0, 0])).toBe('one-off');
+  });
+  it('fading when gone from the last 3 dates, even if steady before or seen once', () => {
+    expect(trendOf([2, 2, 2, 2, 2, 2, 2, 0, 0, 0])).toBe('fading');
+    expect(trendOf([0, 0, 3, 0, 0, 0])).toBe('fading');
+    expect(trendOf([0, 3, 0])).toBe('one-off');
+  });
+});
+
+describe('recency', () => {
+  it('isGone needs more than 3 dates and none of the last 3', () => {
+    expect(isGone([1, 1, 1, 1, 0, 0, 0])).toBe(true);
+    expect(isGone([1, 1, 1, 1, 0, 0, 1])).toBe(false);
+    expect(isGone([1, 0, 0])).toBe(false);
+    expect(isGone([0, 0, 0, 0])).toBe(false);
+  });
+  it('weights halve about every 6 months, newest = 1', () => {
+    const w = recencyWeights(['2025-12-01', '2026-06-01', '2026-12-01']);
+    expect(w[2]).toBe(1);
+    expect(w[1]).toBeCloseTo(0.5, 1);
+    expect(w[0]).toBeCloseTo(0.25, 1);
+  });
+  it('recent presence weighs more than old presence', () => {
+    const dates = Array.from({ length: 24 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`);
+    const w = recencyWeights(dates);
+    const old = recentPersistence([...Array(12).fill(1), ...Array(12).fill(0)], w);
+    const late = recentPersistence([...Array(12).fill(0), ...Array(12).fill(1)], w);
+    expect(late).toBeGreaterThan(0.7);
+    expect(old).toBeLessThan(0.3);
+  });
+  it('turnoverNote names the boundary, the counts and the caveat', () => {
+    const dates = Array.from({ length: 24 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`);
+    const tl = (from: number, to: number, n = 2) => dates.map((_, i) => (i >= from && i <= to ? n : 0));
+    const src = (timeline: number[]) => ({ metrics: { appearances: timeline.reduce((a, b) => a + b, 0), timeline } });
+    // 6 sources stop after April 2026 (index 15), 3 arrive in May 2026 (index 16), 6 stay throughout.
+    const sources = [
+      ...Array.from({ length: 6 }, () => src(tl(0, 15, 3))),
+      ...Array.from({ length: 3 }, () => src(tl(16, 23, 3))),
+      ...Array.from({ length: 6 }, () => src(tl(0, 23, 1))),
+    ];
+    expect(turnoverNote(dates, sources)).toBe(
+      'Between April and May 2026, 6 of the 15 most-seen independent sources stopped appearing and 3 new ones took their place. ' +
+        'One search date is a weak basis: the picture agents see can turn over within a month.',
+    );
+    // Gradual churn: no note.
+    const gradual = Array.from({ length: 15 }, (_, i) => src(tl(0, 8 + i, 1)));
+    expect(turnoverNote(dates, gradual)).toBeUndefined();
   });
   it('new when only in the last third', () => {
     expect(trendOf([0, 0, 0, 0, 1, 2])).toBe('new');
@@ -109,7 +155,8 @@ describe('aggregate', () => {
   const get = (d: string) => aggregates.find((a) => a.domain === d)!;
 
   it('computes totals over non-error runs', () => {
-    expect(totals).toEqual({ searches: 5, queries: 4, dates: 3, gapSearches: 3 });
+    expect(totals).toMatchObject({ searches: 5, queries: 4, dates: 3, gapSearches: 3 });
+    expect(totals.dateList).toHaveLength(3);
   });
 
   it('counts one appearance per search, using the best hit', () => {

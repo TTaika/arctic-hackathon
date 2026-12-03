@@ -2,7 +2,7 @@
 import type { RankApi, RankedSource, SourceClass, SourceMetrics } from '../../shared/types.ts';
 import { classifySources } from './classify.ts';
 import { computeFocus as focus } from './focus.ts';
-import { aggregate } from './metrics.ts';
+import { aggregate, isGone, turnoverNote } from './metrics.ts';
 import { inspectPartners, isVendorOfOwnProduct, VENDOR_NOTE_PREFIX } from './partner.ts';
 import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, contractSales, INFLUENCE_BONUS, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
 import { adviseOwned, computeVisibility } from './visibility.ts';
@@ -125,10 +125,17 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
       ...(s?.offer ? { offer: s.offer } : {}),
     };
   });
-  const order: Record<SourceClass, number> = { independent: 0, owned: 1, 'out-of-reach': 2 };
+  // Independents that agents no longer read (absent from the last dates) go below those they read now.
+  const order: Record<SourceClass, number> = { independent: 0, owned: 2, 'out-of-reach': 3 };
+  const rankOf = (s: RankedSource) => (s.class === 'independent' && isGone(s.metrics.timeline) ? 1 : order[s.class]);
   sources.sort(
-    (x, y) => order[x.class] - order[y.class] || y.score - x.score || y.metrics.appearances - x.metrics.appearances,
+    (x, y) => rankOf(x) - rankOf(y) || y.score - x.score || y.metrics.appearances - x.metrics.appearances,
   );
+  const turnover = turnoverNote(
+    sim.dates,
+    aggregates.filter((a) => classOf(a.domain) === 'independent'),
+  );
+  if (turnover) notes.push(turnover);
 
   progress({ done: 4, total: 4, label: 'Ranking done' });
   if (sales.size && [...sales.values()].some((s) => s.source === 'demo')) {

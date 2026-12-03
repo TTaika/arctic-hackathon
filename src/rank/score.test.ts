@@ -139,7 +139,7 @@ describe('scoreSource', () => {
     const out = scoreSource(input(), weightsFor(false));
     const by = Object.fromEntries(out.breakdown.map((f) => [f.factor, f.explanation]));
     expect(by.reach).toBe('Appeared in 14 of 24 queries (58 %).');
-    expect(by.persistence).toBe('Seen on 7 of 8 dates, steady.');
+    expect(by.persistence).toBe('Seen on 7 of 8 dates, steady; recent dates count more.');
     expect(by.gapCoverage).toContain('Filled 10 of the 120 searches where the customer did not appear (8 %)');
     expect(by.gapCoverage).toContain('10 of its 20 appearances');
   });
@@ -311,10 +311,55 @@ describe('offers', () => {
 
   it('gold needs steady presence; a gold-level score seen on half the dates is silver', () => {
     const w = weightsFor(false);
-    const half = scoreSource({ ...strongInput, metrics: { ...strongInput.metrics, timeline: [3, 3, 3, 3, 0, 0, 0, 0] } }, w);
+    const half = scoreSource({ ...strongInput, metrics: { ...strongInput.metrics, timeline: [3, 0, 3, 0, 3, 0, 3, 0, 3] } }, w);
     expect(half.score).toBeGreaterThanOrEqual(TIERS[0].minScore);
     expect(half.offer?.tier).toBe('silver');
-    expect(half.offer?.reasoning).toContain('Its score alone would mean gold, but it was seen on only 4 of 8 dates.');
+    expect(half.offer?.reasoning).toContain('Its score alone would mean gold, but it was seen on only 5 of 9 dates.');
+  });
+
+  it('steady means steady lately: steady in the first year and thin in the last 12 dates is not gold', () => {
+    const w = weightsFor(false);
+    const timeline = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0, 3];
+    const out = scoreSource({ ...strongInput, metrics: { ...strongInput.metrics, timeline } }, w);
+    expect(out.score).toBeGreaterThanOrEqual(TIERS[0].minScore);
+    expect(out.offer?.tier).toBe('silver');
+    expect(out.offer?.reasoning).toContain('it was seen on only 5 of the last 12 dates');
+    const pers = out.breakdown.find((f) => f.factor === 'persistence')!;
+    expect(pers.explanation).toBe('Seen on 5 of the last 12 dates and 17 of 24 overall, steady; recent dates count more.');
+  });
+
+  it('recent presence counts more than old presence', () => {
+    const w = weightsFor(false);
+    const totals = { ...strongInput.totals, dates: 24, dateList: Array.from({ length: 24 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`) };
+    const pers = (timeline: number[]) =>
+      scoreSource({ ...strongInput, totals, metrics: { ...strongInput.metrics, persistence: 0.5, trend: 'steady', timeline } }, w)
+        .breakdown.find((f) => f.factor === 'persistence')!.value;
+    const old = [...Array(12).fill(1), ...Array(12).fill(0)];
+    const late = [...Array(12).fill(0), ...Array(12).fill(1)];
+    expect(pers(late)).toBeGreaterThan(pers(old));
+  });
+
+  it('a source gone from the last 3 dates gets no offer, says when it was last seen, and keeps its score', () => {
+    const w = weightsFor(false);
+    const dateList = Array.from({ length: 24 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-01`);
+    const timeline = [...Array(16).fill(2), ...Array(8).fill(0)];
+    const out = scoreSource(
+      {
+        ...strongInput,
+        totals: { ...strongInput.totals, dates: 24, dateList },
+        metrics: { ...strongInput.metrics, timeline, trend: 'fading', firstSeen: '2025-01-01', lastSeen: '2026-04-01' },
+      },
+      w,
+    );
+    expect(out.score).toBeGreaterThanOrEqual(OFFER_FLOOR);
+    expect(out.offer).toBeUndefined();
+    expect(out.reasons[0]).toBe(
+      'Last seen in April 2026; agents have not read it in the 8 months since, so it gets no offer and is listed below sources agents read now.',
+    );
+    expect(out.reasons.length).toBeLessThanOrEqual(4);
+    // Seen on the second-to-last date: not gone, the offer stands.
+    const back = [...timeline.slice(0, 22), 1, 0];
+    expect(scoreSource({ ...strongInput, metrics: { ...strongInput.metrics, timeline: back } }, w).offer).toBeDefined();
   });
 
   it('a source seen on a single date gets bronze at most, even with a high score', () => {
@@ -399,7 +444,7 @@ describe('offers', () => {
         if (a.out.score <= b.out.score || rank(a.out.offer?.tier) >= rank(b.out.offer?.tier)) continue;
         pairs++;
         const said = [a.out.offer?.reasoning ?? '', ...a.out.reasons].join(' ');
-        expect(said, `${a.kind} ${a.out.score} vs ${b.kind} ${b.out.score}`).toMatch(/Its score alone would mean|No offer:/);
+        expect(said, `${a.kind} ${a.out.score} vs ${b.kind} ${b.out.score}`).toMatch(/Its score alone would mean|No offer:|gets no offer/);
       }
     expect(pairs).toBeGreaterThan(0);
   });

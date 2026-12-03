@@ -2,7 +2,8 @@
 // No network. Every number in a sentence comes from the simulation or from CREEM.
 import type { AffiliateSales, DataSource, Offer, OfferTier, SalesEvidence, ScoreFactor, SourceEvidence, SourceKind, Trend } from '../../shared/types.ts';
 import { domainOf } from '../../shared/domains.ts';
-import type { RankSales, SalesByDomainFn, ScoreInput, ScoreOutput } from './internal.ts';
+import type { RankSales, SalesByDomainFn, ScoreInput, ScoreOutput, SimTotals } from './internal.ts';
+import { GONE_DATES, isGone, monthYear, recencyWeights, recentPersistence } from './metrics.ts';
 
 export type Weights = Record<string, number>;
 
@@ -52,8 +53,60 @@ export const TIERS: readonly { tier: OfferTier; minScore: number; commissionPct:
   { tier: 'bronze', minScore: OFFER_FLOOR, commissionPct: 12 },
 ];
 
-/** Gold also needs the source on at least this share of the simulated dates. */
+/** Gold also needs the source on at least this share of the recent simulated dates (RECENT_DATES). */
 export const GOLD_MIN_DATE_SHARE = 0.75;
+
+/** "Recent" for the gold rule and the persistence sentence: the last this many simulated dates. */
+export const RECENT_DATES = 12;
+
+/** Dates seen in the last RECENT_DATES (or all, when there are fewer). */
+export function recentSeen(timeline: number[]): { seen: number; window: number } {
+  const window = Math.min(RECENT_DATES, timeline.length);
+  return { seen: timeline.slice(timeline.length - window).filter((c) => c > 0).length, window };
+}
+
+/** "Seen on 9 of the last 12 dates and 15 of 24 overall" (or "Seen on 3 of 4 dates" when short). */
+function seenWords(timeline: number[], dateTotal: number): string {
+  const all = timeline.filter((c) => c > 0).length;
+  const r = recentSeen(timeline);
+  return timeline.length > RECENT_DATES
+    ? `Seen on ${r.seen} of the last ${r.window} dates and ${all} of ${dateTotal} overall`
+    : `Seen on ${all} of ${dateTotal} dates`;
+}
+
+/** Recency weights matching the timeline: from the real dates when known, else monthly. */
+function weightsOfDates(t: SimTotals, n: number): number[] {
+  const dates = t.dateList && t.dateList.length === n ? t.dateList : Array.from({ length: n }, () => '');
+  return recencyWeights(dates);
+}
+
+/**
+ * Recency-weighted share of dates divided by the plain share: 1 for a source seen evenly, below 1
+ * for one seen mostly long ago, above 1 for one seen mostly lately. Persistence is multiplied by it.
+ */
+export function recencyRatio(timeline: number[], t: SimTotals): number {
+  const plain = timeline.length ? timeline.filter((c) => c > 0).length / timeline.length : 0;
+  if (plain <= 0) return 1;
+  return recentPersistence(timeline, weightsOfDates(t, timeline.length)) / plain;
+}
+
+/** "Last seen in April 2026; agents have not read it in the 8 months since." */
+export function goneReason(lastSeen: string, t: SimTotals, timeline: number[]): string {
+  const latest = t.dateList && t.dateList.length === timeline.length ? t.dateList[t.dateList.length - 1] : undefined;
+  const months = latest ? monthsBetween(lastSeen, latest) : undefined;
+  const since =
+    months && months > 0
+      ? `agents have not read it in the ${months} ${plural(months, 'month', 'months')} since`
+      : `it did not appear on any of the last ${GONE_DATES} simulated dates`;
+  return `Last seen in ${monthYear(lastSeen)}; ${since}, so it gets no offer and is listed below sources agents read now.`;
+}
+
+function monthsBetween(a: string, b: string): number | undefined {
+  const pa = /^(\d{4})-(\d{2})/.exec(a);
+  const pb = /^(\d{4})-(\d{2})/.exec(b);
+  if (!pa || !pb) return undefined;
+  return (Number(pb[1]) - Number(pa[1])) * 12 + Number(pb[2]) - Number(pa[2]);
+}
 
 const UNLIKELY_PARTNER_KINDS: readonly SourceKind[] = ['vendor', 'docs', 'directory'];
 
@@ -179,9 +232,10 @@ export function scoreSource(
       explanation: `Appeared in ${m.queriesHit} of ${t.queries} queries (${pct(m.reach)}).`,
     },
     position: discounted(positionFactor(m.position, m.appearances, m.avgRank, m.bestRank), d),
+    // Recent dates count more (half-life about 6 months): a marketer pays for the next sale.
     persistence: {
-      value: clamp01(m.persistence * TREND_FACTOR[m.trend]),
-      explanation: `Seen on ${datesSeen} of ${dateTotal} dates, ${trendWords(m.trend)}.`,
+      value: clamp01(m.persistence * recencyRatio(m.timeline, t) * TREND_FACTOR[m.trend]),
+      explanation: `${seenWords(m.timeline, dateTotal)}, ${trendWords(m.trend)}; recent dates count more.`,
     },
     relevance: discounted(relevanceFactor(input), d),
     partnerFit: discounted(partnerFactor(input), d),
@@ -221,7 +275,10 @@ export function scoreSource(
   }
   // An affiliate has to recommend products: a source whose pages were read and do not, gets no offer.
   const noRecommend = input.inspected && m.partnerSignals?.recommendsProducts === false;
-  const offer = noRecommend ? undefined : buildOffer(input.kind, score, breakdown, sales?.evidence, { datesSeen, dateTotal });
+  // Gone from the last GONE_DATES dates: agents no longer read it, so no offer, whatever its past.
+  const gone = isGone(m.timeline);
+  const offer =
+    noRecommend || gone ? undefined : buildOffer(input.kind, score, breakdown, sales?.evidence, { datesSeen, dateTotal, timeline: m.timeline });
   const why = offer
     ? undefined
     : noRecommend && score >= OFFER_FLOOR
@@ -231,6 +288,11 @@ export function scoreSource(
     // At most four sentences: drop the weakest factor sentence, never the thin-evidence one.
     if (reasons.length >= 4) reasons.splice(conf < THIN_EVIDENCE ? reasons.length - 2 : reasons.length - 1, 1);
     reasons.push(why);
+  }
+  if (gone) {
+    // The most important fact goes first; still at most four sentences.
+    reasons.unshift(goneReason(m.lastSeen, t, m.timeline));
+    if (reasons.length > 4) reasons.splice(reasons.length - 2, 1);
   }
   return offer ? { score, breakdown, reasons, offer } : { score, breakdown, reasons };
 }
@@ -381,7 +443,9 @@ function buildReasons(input: ScoreInputWithEvidence, breakdown: ScoreFactor[], s
       datesSeen > 0
         ? datesSeen === 1
           ? `It appeared on a single date (${m.firstSeen}), so it may not last.`
-          : `It was there on ${datesSeen} of ${dateTotal} dates from ${m.firstSeen} to ${m.lastSeen}, ${trendWords(m.trend)}.`
+          : m.timeline.length > RECENT_DATES
+            ? `${seenWords(m.timeline, dateTotal)}, from ${m.firstSeen} to ${m.lastSeen}, ${trendWords(m.trend)}.`
+            : `It was there on ${datesSeen} of ${dateTotal} dates from ${m.firstSeen} to ${m.lastSeen}, ${trendWords(m.trend)}.`
         : undefined,
     relevance: relevanceReason(input),
     partnerFit: partnerReason(input),
@@ -462,12 +526,13 @@ function buildOffer(
   score: number,
   breakdown: ScoreFactor[],
   sales: RankSales | undefined,
-  seen: { datesSeen: number; dateTotal: number },
+  seen: { datesSeen: number; dateTotal: number; timeline: number[] },
 ): Offer | undefined {
   if (score < OFFER_FLOOR) return undefined;
   if (UNLIKELY_PARTNER_KINDS.includes(kind) && score < STRONG_SCORE) return undefined;
-  // Gold needs steady presence; a source seen on one date gets bronze at most.
-  const steady = seen.dateTotal > 0 && seen.datesSeen >= GOLD_MIN_DATE_SHARE * seen.dateTotal;
+  // Gold needs steady presence on the recent dates; a source seen on one date gets bronze at most.
+  const recent = recentSeen(seen.timeline);
+  const steady = recent.window > 0 && recent.seen >= GOLD_MIN_DATE_SHARE * recent.window;
   // Only independents are scored, so a vendor here is a company blog in another line of business: silver at most.
   const companyBlog = kind === 'vendor';
   const maxTier: OfferTier = seen.datesSeen <= 1 ? 'bronze' : steady && !companyBlog ? 'gold' : 'silver';
@@ -502,7 +567,9 @@ function buildOffer(
       ? ''
       : companyBlog && seen.datesSeen > 1
         ? ` Its score alone would mean ${byScore.tier}, but it is a company blog, not a publisher, so silver at most.`
-        : ` Its score alone would mean ${byScore.tier}, but it was seen on only ${seen.datesSeen} of ${seen.dateTotal} dates.`;
+        : seen.timeline.length > RECENT_DATES && seen.datesSeen > 1
+          ? ` Its score alone would mean ${byScore.tier}, but it was seen on only ${recent.seen} of the last ${recent.window} dates.`
+          : ` Its score alone would mean ${byScore.tier}, but it was seen on only ${seen.datesSeen} of ${seen.dateTotal} dates.`;
   return { tier: tier.tier, commissionPct: tier.commissionPct, reasoning: `${lead}${why}${capped}${salesNote}${disclosure}` };
 }
 

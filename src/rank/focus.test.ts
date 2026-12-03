@@ -120,6 +120,26 @@ describe('computeFocus', () => {
     expect(none).not.toContain('CREEM');
   });
 
+  it('never steers toward brand searches: credit goes to the non-brand appearances only', () => {
+    const brandQ: SimQuery = { ...q('q05', 'Acme brand', 'brand'), namesProduct: true };
+    const namedQ: SimQuery = { ...q('q06', 'Acme pricing', 'budget'), namesProduct: true };
+    const bsim = { ...sim, queries: [...queries, brandQ, namedQ] } as Simulation;
+    const branded = { sources: [source('mixed.com', 'blog', ['q05', 'q05', 'q06', 'q02']), source('brandonly.com', 'blog', ['q05', 'q06'])] } as RankingResult;
+    const f = computeFocus(bsim, branded, [aff('mixed.com', 3, 3000)], 2);
+    expect(f.topics['GDPR compliance']).toBeGreaterThan(1);
+    expect(f.intents.comparison!).toBeGreaterThan(1);
+    expect(f.intents.brand).toBe(1);
+    expect(f.intents.budget).toBe(1);
+    expect(f.topics['Acme brand']).toBe(1);
+    expect(f.topics['Acme pricing']).toBe(1);
+    expect(f.reasons.join(' ')).not.toMatch(/brand ×|Acme brand/);
+
+    const only = computeFocus(bsim, branded, [aff('brandonly.com', 2, 2000)], 2);
+    expect(Object.values(only.topics).every((w) => w === 1)).toBe(true);
+    expect(Object.values(only.intents).every((w) => w === 1)).toBe(true);
+    expect(only.reasons[0]).toContain('it appeared only in searches that name the product, so it gives no direction');
+  });
+
   it('splits the push by earnings share', () => {
     const f = computeFocus(sim, ranking, [aff('gdprblog.com', 3, 3000), aff('dealsite.com', 1, 1000)], 3);
     expect(f.topics['GDPR compliance']).toBeGreaterThan(f.topics['pricing']);
