@@ -15,13 +15,27 @@ const INTENTS: QueryIntent[] = ['need', 'use-case', 'category', 'comparison', 'a
 
 /** Average rank at or above which an owned page counts as "ranks low". */
 const LOW_RANK = 6;
-/** A group (intent or topic) needs at least this many searches before we call it a gap. */
+/** A group (intent or topic) needs at least this many searches before we compare it. */
 const MIN_GROUP_SEARCHES = 2;
+/** ...and at least this many searches without an owned page before we call it a gap. */
+const MIN_GAP_MISSES = 2;
+/**
+ * A group is a gap when its owned share is at most this fraction of the product's own average
+ * (73% overall puts the line at 66%), or at most NEAR_INVISIBLE whatever the average.
+ */
+const REL_GAP = 0.9;
+const NEAR_INVISIBLE = 0.25;
+/** Advice items returned, most searches covered first. */
+const MAX_ADVICE = 6;
+/** Example queries per item. */
 const MAX_EVIDENCE = 5;
-/** An intent or topic is a gap when owned pages appear in at most this share of its searches. */
-const GAP_SHARE = 0.25;
+/** Domains named per class in "who appeared instead". */
+const MAX_NAMED = 3;
+/** Dates listed per example query before "and N more". */
+const MAX_DATES = 3;
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 'es'}`;
 
 function okRuns(sim: Simulation): SearchRun[] {
   return sim.runs.filter((r) => !r.error);
@@ -136,41 +150,65 @@ interface Search {
   ownedRank: number | null;
 }
 
-const ev = (s: Search, extra?: string) => `"${s.query.text}" (${s.run.asOf})${extra ? `: ${extra}` : ''}`;
+/** An advice item plus how many searches it covers, for sorting and capping. */
+interface Ranked {
+  item: OwnedAdvice;
+  covers: number;
+}
 
-/** "a.com (5 searches), b.com (3)" for the out-of-reach (or, failing that, independent) sources in these searches. */
-function whoInstead(searches: Search[], classOf: (d: string) => SourceClass): { cls: SourceClass; text: string } | null {
-  for (const cls of ['out-of-reach', 'independent'] as SourceClass[]) {
+const missing = (g: Search[]) => g.filter((s) => s.ownedRank === null);
+const shareOf = (g: Search[]) => (g.length ? (g.length - missing(g).length) / g.length : 0);
+
+/**
+ * "competitors and other out-of-reach sources a.com (5 searches), b.com (3); independent sources c.com (4 searches)"
+ * for the sources that appeared in these searches, each class most searches first. Null when none did.
+ */
+function whoInstead(searches: Search[], classOf: (d: string) => SourceClass): string | null {
+  const parts: string[] = [];
+  for (const [cls, label] of [
+    ['out-of-reach', 'competitors and other out-of-reach sources'],
+    ['independent', 'independent sources'],
+  ] as [SourceClass, string][]) {
     const counts = new Map<string, number>();
     for (const s of searches) {
       for (const d of new Set(s.run.hits.map((h) => h.domain))) if (classOf(d) === cls) counts.set(d, (counts.get(d) ?? 0) + 1);
     }
-    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
-    if (top.length) {
-      return { cls, text: top.map(([d, n], i) => `${d} (${n}${i === 0 ? (n === 1 ? ' search' : ' searches') : ''})`).join(', ') };
-    }
+    const top = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, MAX_NAMED);
+    if (top.length) parts.push(`${label} ${top.map(([d, n], i) => (i === 0 ? `${d} (${n} search${n === 1 ? '' : 'es'})` : `${d} (${n})`)).join(', ')}`);
   }
-  return null;
-}
-
-function distinctEvidence(searches: Search[]): string[] {
-  const out: string[] = [];
-  const seenQ = new Set<string>();
-  for (const s of searches) {
-    if (seenQ.has(s.query.id)) continue;
-    seenQ.add(s.query.id);
-    out.push(ev(s));
-    if (out.length >= MAX_EVIDENCE) break;
-  }
-  return out;
+  return parts.length ? parts.join('; ') : null;
 }
 
 /**
- * Rules, each only fires on a real finding:
- * 1. Brand: searches that name the product (or have intent 'brand') where no owned page appeared,
- *    leaving out intents that rule 2 already reports.
- * 2. Intent gap: an intent with >= 2 searches and owned pages in at most GAP_SHARE of them, while others appear.
- * 3. Topic gap: the same per topic (at most 3, most misses first), skipped when it repeats an intent gap.
+ * One line per distinct query, most misses first:
+ * `"query text": no page of yours on 3 of 4 dates (2026-01-01, 2026-02-01, 2026-03-01)`.
+ */
+function missEvidence(group: Search[]): string[] {
+  const byQuery = new Map<string, { text: string; total: number; missed: string[] }>();
+  for (const s of group) {
+    const q = byQuery.get(s.query.id) ?? { text: s.query.text, total: 0, missed: [] };
+    q.total++;
+    if (s.ownedRank === null) q.missed.push(s.run.asOf);
+    byQuery.set(s.query.id, q);
+  }
+  return [...byQuery.values()]
+    .filter((q) => q.missed.length)
+    .sort((a, b) => b.missed.length - a.missed.length || a.text.localeCompare(b.text))
+    .slice(0, MAX_EVIDENCE)
+    .map((q) => {
+      const dates = q.missed.slice(0, MAX_DATES).join(', ') + (q.missed.length > MAX_DATES ? ` and ${q.missed.length - MAX_DATES} more` : '');
+      return `"${q.text}": no page of yours on ${q.missed.length} of ${q.total} date${q.total === 1 ? '' : 's'} (${dates})`;
+    });
+}
+
+/**
+ * Rules, each only fires on a real finding. The result is sorted by how many searches each item
+ * covers and capped at MAX_ADVICE.
+ * 1. Intent gap: an intent (not brand) whose owned share is well below the product's own average
+ *    (at most REL_GAP of it) or near zero, with at least MIN_GAP_MISSES searches without an owned page.
+ * 2. Topic gap: the same per topic, skipped when all its misses already sit in reported intents.
+ * 3. Brand: searches that name the product (or have intent 'brand') where no owned page appeared,
+ *    leaving out intents that rule 1 already reports.
  * 4. Low rank: an owned URL seen in >= 2 searches whose average rank is LOW_RANK or worse.
  * 5. Fading: an owned domain whose trend is 'fading'.
  */
@@ -182,69 +220,70 @@ export const adviseOwned: OwnedAdviceFn = (sim, aggregates, classOf) => {
     if (query) searches.push({ run, query, ownedRank: bestOwnedRank(run, classOf) });
   }
   searches.sort((a, b) => a.run.asOf.localeCompare(b.run.asOf) || a.run.queryId.localeCompare(b.run.queryId));
-  const advice: OwnedAdvice[] = [];
+  const ranked: Ranked[] = [];
   const name = sim.profile.name;
+  const avg = shareOf(searches);
 
-  const missing = (g: Search[]) => g.filter((s) => s.ownedRank === null);
-  const isGap = (g: Search[]) => g.length >= MIN_GROUP_SEARCHES && missing(g).length / g.length >= 1 - GAP_SHARE;
+  const isGap = (g: Search[]) => {
+    if (g.length < MIN_GROUP_SEARCHES || missing(g).length < MIN_GAP_MISSES) return false;
+    const share = shareOf(g);
+    return share <= NEAR_INVISIBLE || share <= REL_GAP * avg;
+  };
   const presence = (g: Search[]) => {
     const n = g.length - missing(g).length;
-    return n === 0 ? `no page of yours appeared in any of ${g.length}` : `your pages appeared in only ${n} of ${g.length}`;
+    const vsAvg = `against ${pct(avg)} across all searches`;
+    return n === 0 ? `no page of yours appeared in any of ${g.length} (${vsAvg})` : `your pages appeared in only ${n} of ${g.length} (${pct(n / g.length)}, ${vsAvg})`;
+  };
+  const gapItem = (headline: string, group: Search[], advice: string): Ranked | null => {
+    const instead = whoInstead(missing(group), classOf);
+    if (!instead) return null; // nobody appeared either: nothing to win back
+    return {
+      item: { url: '', issue: `${headline}: ${presence(group)}. Agents read ${instead} instead.`, advice, evidence: missEvidence(group) },
+      covers: missing(group).length,
+    };
   };
 
-  // 2. Intents where the customer is (nearly) invisible. Computed first so rule 1 can skip them.
+  // 1. Intents well below the product's own average.
   const gapIntents = new Set<QueryIntent>();
-  const intentAdvices: OwnedAdvice[] = [];
   for (const intent of INTENTS) {
-    if (intent === 'brand') continue; // covered by rule 1
+    if (intent === 'brand') continue; // covered by rule 3
     const group = searches.filter((s) => s.query.intent === intent);
     if (!isGap(group)) continue;
-    const instead = whoInstead(missing(group), classOf);
-    if (!instead) continue;
+    const item = gapItem(`Weak on ${intent} searches`, group, intentAdvice(intent, sim));
+    if (!item) continue;
     gapIntents.add(intent);
-    intentAdvices.push({
-      url: '',
-      issue: `Nearly invisible on ${intent} searches: ${presence(group)}, while ${instead.cls === 'out-of-reach' ? 'competitors and other out-of-reach sources' : 'independent sources'} did: ${instead.text}.`,
-      advice: intentAdvice(intent, sim),
-      evidence: distinctEvidence(missing(group)),
-    });
+    ranked.push(item);
   }
 
-  // 1. Brand searches without the customer (skipping intents rule 2 already reports).
+  // 2. Topics well below the product's own average, unless the intents above already explain them.
+  const topics = new Map<string, Search[]>();
+  for (const s of searches) {
+    if (!s.query.topic) continue;
+    topics.set(s.query.topic, [...(topics.get(s.query.topic) ?? []), s]);
+  }
+  for (const [topic, group] of [...topics].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (!isGap(group) || missing(group).every((s) => gapIntents.has(s.query.intent))) continue;
+    const item = gapItem(
+      `Weak on searches about "${topic}"`,
+      group,
+      `Publish a page that covers "${topic}" directly and states how ${name} handles it, with concrete facts agents can quote.`,
+    );
+    if (item) ranked.push(item);
+  }
+
+  // 3. Brand searches without the customer (skipping intents rule 1 already reports).
   const brand = searches.filter((s) => (s.query.namesProduct || s.query.intent === 'brand') && !gapIntents.has(s.query.intent));
   const brandMissing = missing(brand);
   if (brandMissing.length) {
     const instead = whoInstead(brandMissing, classOf);
-    advice.push({
-      url: '',
-      issue: `Missing from ${brandMissing.length} of ${brand.length} searches that name ${name}${instead ? `; agents read ${instead.text} instead` : ''}.`,
-      advice: `Make sure a page on your own domain answers these exact questions about ${name} (features, pricing, comparisons) with the product name in its title and first paragraph, so agents asking about you read you.`,
-      evidence: brandMissing.slice(0, MAX_EVIDENCE).map((s) => ev(s, s.run.hits[0] ? `top result ${s.run.hits[0].domain}` : 'no results')),
-    });
-  }
-  advice.push(...intentAdvices);
-
-  // 3. Topics where the customer is (nearly) invisible.
-  const topics = new Map<string, Search[]>();
-  for (const s of searches) {
-    if (!s.query.topic) continue;
-    const list = topics.get(s.query.topic) ?? [];
-    list.push(s);
-    topics.set(s.query.topic, list);
-  }
-  const topicGaps = [...topics]
-    .filter(([, g]) => isGap(g))
-    .filter(([, g]) => !g.every((s) => gapIntents.has(s.query.intent)))
-    .sort((a, b) => missing(b[1]).length - missing(a[1]).length || a[0].localeCompare(b[0]))
-    .slice(0, 3);
-  for (const [topic, group] of topicGaps) {
-    const instead = whoInstead(missing(group), classOf);
-    if (!instead) continue;
-    advice.push({
-      url: '',
-      issue: `Searches about "${topic}": ${presence(group)}; agents read ${instead.text}.`,
-      advice: `Publish a page that covers "${topic}" directly and states how ${name} handles it, with concrete facts agents can quote.`,
-      evidence: distinctEvidence(missing(group)),
+    ranked.push({
+      item: {
+        url: '',
+        issue: `Missing from ${brandMissing.length} of ${brand.length} searches that name ${name}${instead ? `; agents read ${instead} instead` : ''}.`,
+        advice: `Make sure a page on your own domain answers these exact questions about ${name} (features, pricing, comparisons) with the product name in its title and first paragraph, so agents asking about you read you.`,
+        evidence: missEvidence(brand),
+      },
+      covers: brandMissing.length,
     });
   }
 
@@ -254,15 +293,18 @@ export const adviseOwned: OwnedAdviceFn = (sim, aggregates, classOf) => {
     const byUrl = new Map<string, typeof agg.evidence>();
     for (const e of agg.evidence) byUrl.set(e.url, [...(byUrl.get(e.url) ?? []), e]);
     for (const [url, list] of byUrl) {
-      const avg = list.reduce((s, e) => s + e.rank, 0) / list.length;
-      if (list.length < MIN_GROUP_SEARCHES || avg < LOW_RANK) continue;
+      const avgRank = list.reduce((s, e) => s + e.rank, 0) / list.length;
+      if (list.length < MIN_GROUP_SEARCHES || avgRank < LOW_RANK) continue;
       const intents = countBy(list.map((e) => queryById.get(e.queryId)?.intent).filter((i): i is QueryIntent => !!i));
       const main = intents[0];
-      advice.push({
-        url,
-        issue: `Appears in ${list.length} search${list.length === 1 ? '' : 'es'} but ranks low (average ${avg.toFixed(1)})${main ? `, mostly on ${main[0]} searches` : ''}.`,
-        advice: `Rework this page around what those searches ask: lead with a direct answer, use their wording in the title and headings, and add the specifics (pricing, use cases, comparisons) agents look for.`,
-        evidence: list.slice(0, MAX_EVIDENCE).map((e) => `"${e.queryText}" (${e.asOf}): rank ${e.rank}`),
+      ranked.push({
+        item: {
+          url,
+          issue: `Appears in ${plural(list.length, 'search')} but ranks low (average ${avgRank.toFixed(1)})${main ? `, mostly on ${main[0]} searches` : ''}.`,
+          advice: `Rework this page around what those searches ask: lead with a direct answer, use their wording in the title and headings, and add the specifics (pricing, use cases, comparisons) agents look for.`,
+          evidence: list.slice(0, MAX_EVIDENCE).map((e) => `"${e.queryText}" (${e.asOf}): rank ${e.rank}`),
+        },
+        covers: list.length,
       });
     }
     if (agg.metrics.trend === 'fading') {
@@ -271,16 +313,23 @@ export const adviseOwned: OwnedAdviceFn = (sim, aggregates, classOf) => {
       const a = t.slice(0, h).reduce((s, x) => s + x, 0);
       const b = t.slice(t.length - h).reduce((s, x) => s + x, 0);
       const perDate = sim.dates.map((d, i) => `${d}: ${t[i]} appearance${t[i] === 1 ? '' : 's'}`);
-      advice.push({
-        url: agg.topPages[0]?.url ?? '',
-        issue: `${agg.domain} is fading: it appeared ${a} time${a === 1 ? '' : 's'} in the first half of the period and ${b} time${b === 1 ? '' : 's'} in the second.`,
-        advice: `Check what replaced it in recent results and refresh the page: update dates, numbers and examples, and make sure it is still linked and indexable.`,
-        evidence: perDate,
+      ranked.push({
+        item: {
+          url: agg.topPages[0]?.url ?? '',
+          issue: `${agg.domain} is fading: it appeared ${a} time${a === 1 ? '' : 's'} in the first half of the period and ${b} time${b === 1 ? '' : 's'} in the second.`,
+          advice: `Check what replaced it in recent results and refresh the page: update dates, numbers and examples, and make sure it is still linked and indexable.`,
+          evidence: perDate,
+        },
+        covers: a - b,
       });
     }
   }
 
-  return advice;
+  // Stable sort: equal coverage keeps rule order.
+  return ranked
+    .sort((x, y) => y.covers - x.covers)
+    .slice(0, MAX_ADVICE)
+    .map((r) => r.item);
 };
 
 function intentAdvice(intent: QueryIntent, sim: Simulation): string {
