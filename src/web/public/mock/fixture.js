@@ -66,11 +66,12 @@ const QUERY_DEFS = [
 }));
 export const QUERIES = QUERY_DEFS;
 
-export const DATES = Array.from({ length: 12 }, (_, i) => {
+const ALL_DATES = Array.from({ length: 12 }, (_, i) => {
   const m = 11 - i; // month index 0..11 of 2026, ascending
   const mm = String(12 - m).padStart(2, '0');
   return `2026-${mm}-03`;
 });
+export const DATES = ALL_DATES;
 
 // ---------- sources ----------
 
@@ -188,10 +189,11 @@ const urlFor = (def, page) => {
  * @param {{queryCount?: number, sourceDomains?: string[], density?: number, method?: string, seed?: number, focus?: object}} cfg
  */
 export function buildSimulation(cfg = {}) {
-  const { queryCount = 24, sourceDomains, density = 1, method = 'time-machine', seed = 7, focus, decisionLimit = Infinity, customerWins = true } = cfg;
+  const { queryCount = 24, sourceDomains, density = 1, method = 'time-machine', seed = 7, focus, decisionLimit = Infinity, customerWins = true, defs: customDefs, dates: customDates, queries: customQueries, allDecisions = false } = cfg;
+  const DATES = customDates || ALL_DATES;
   const rand = rng(seed);
-  const queries = QUERIES.slice(0, queryCount);
-  const defs = sourceDomains ? SOURCE_DEFS.filter((d) => sourceDomains.includes(d.domain)) : SOURCE_DEFS;
+  const queries = customQueries || QUERIES.slice(0, queryCount);
+  const defs = customDefs || (sourceDomains ? SOURCE_DEFS.filter((d) => sourceDomains.includes(d.domain)) : SOURCE_DEFS);
   const runs = [];
   let failed = 0;
   let empty = 0;
@@ -253,7 +255,7 @@ export function buildSimulation(cfg = {}) {
     stats: { planned, done, failed, empty, byMethod: { [method]: done } },
     notes,
     ...(focus ? { focus } : {}),
-    decisions: buildDecisions({ queries, dates: DATES, runs }, { limit: decisionLimit, customerWins }),
+    decisions: buildDecisions({ queries, dates: DATES, runs }, { limit: decisionLimit, customerWins, defs, allDecisions }),
   };
 }
 
@@ -288,12 +290,12 @@ const REASONING = [
   (c, o) => `${c} was the simplest to set up according to the pages I read. ${o} needs more work to run.`,
 ];
 
-export function buildDecisions(sim, { limit = Infinity, customerWins = true } = {}) {
+export function buildDecisions(sim, { limit = Infinity, customerWins = true, defs = SOURCE_DEFS, allDecisions = false } = {}) {
   const latest = sim.dates[sim.dates.length - 1];
-  const kinds = Object.fromEntries(SOURCE_DEFS.map((d) => [d.domain, d.kind]));
+  const kinds = Object.fromEntries(defs.map((d) => [d.domain, d.kind]));
   const out = [];
   for (const q of sim.queries) {
-    if (q.intent === 'brand' || out.length >= limit) continue;
+    if ((q.intent === 'brand' && !allDecisions) || out.length >= limit) continue;
     const run = sim.runs.find((r) => r.queryId === q.id && r.asOf === latest);
     if (!run || run.error || !run.hits.length) continue;
     const i = out.length;
@@ -361,7 +363,7 @@ function weightsLine(w) {
 /**
  * Derives a RankingResult from a simulation. `sales` is AffiliateSales[] (with `domain`), optional.
  */
-export function rankSources(sim, sales) {
+export function rankSources(sim, sales, defs = SOURCE_DEFS) {
   const hasDecisions = Boolean(sim.decisions && sim.decisions.length);
   const withSales = Boolean(sales && sales.length);
   const weights = hasDecisions ? (withSales ? SALES_WEIGHTS : BASE_WEIGHTS) : withSales ? OLD_SALES : OLD_BASE;
@@ -385,7 +387,7 @@ export function rankSources(sim, sales) {
   const salesByDomain = Object.fromEntries((sales || []).filter((s) => s.domain).map((s) => [s.domain, s]));
   const sources = [];
 
-  for (const def of SOURCE_DEFS) {
+  for (const def of defs) {
     const apps = by.get(def.domain);
     if (!apps || !apps.length) continue;
     const queriesHit = new Set(apps.map((a) => a.run.queryId)).size;
@@ -475,7 +477,7 @@ export function rankSources(sim, sales) {
         def.mentions ? `It already mentions Plausible${def.comps.length ? `, next to ${def.comps.join(' and ')}` : ''}.` : `It does not mention Plausible yet${def.comps.length ? ` but covers ${def.comps.join(' and ')}` : ''}.`,
         sale ? `Its audience bought: ${sale.conversions} test sales so far.` : ps.note,
       ].slice(0, sale || def.fit >= 0.4 ? 4 : 3);
-      if (def.fit >= 0.3) {
+      if (def.offer === undefined ? def.fit >= 0.3 : def.offer) {
         const tier = score >= 55 ? 'gold' : score >= 42 ? 'silver' : 'bronze';
         offer = {
           tier,
@@ -511,7 +513,7 @@ export function rankSources(sim, sales) {
   const classOrder = { independent: 0, owned: 1, 'out-of-reach': 2 };
   sources.sort((a, b) => classOrder[a.class] - classOrder[b.class] || b.score - a.score || b.metrics.appearances - a.metrics.appearances);
 
-  return { visibility: visibilityOf(sim, sources, totalSearches, sim.decisions), sources, ownedAdvice: sim.runs.length >= 200 ? OWNED_ADVICE : [], weights, notes: rankNotes(sim, sources, weights, sales) };
+  return { visibility: visibilityOf(sim, sources, totalSearches, sim.decisions, defs), sources, ownedAdvice: sim.runs.length >= 200 ? OWNED_ADVICE : [], weights, notes: rankNotes(sim, sources, weights, sales) };
 }
 
 function rankNotes(sim, sources, weights, sales) {
@@ -520,10 +522,16 @@ function rankNotes(sim, sources, weights, sales) {
   if (sales && sales.length) notes.push('The sales factor comes from test data made by the app, not from real sales.');
   if (sim.stats.byMethod['published-before']) notes.push('Persistence and trend are weaker here because searches used published-before, not Time Machine.');
   if (independent < 12) notes.push(`Only ${independent} independent sources were found. Offers are given only where partner fit is plausible.`);
+  if (independent >= 12) notes.push(`Read ${Math.min(60, independent * 2)} source pages to judge partner fit.`);
+  // Sources that all stopped appearing after the same date.
+  const lastSeen = {};
+  for (const s of sources) if (s.class === 'independent' && s.metrics.lastSeen && s.metrics.lastSeen !== sim.dates[sim.dates.length - 1]) lastSeen[s.metrics.lastSeen] = (lastSeen[s.metrics.lastSeen] || 0) + 1;
+  const [gone] = Object.entries(lastSeen).sort((a, b) => b[1] - a[1]);
+  if (gone && gone[1] >= 2) notes.push(`${gone[1]} sources stopped appearing after ${gone[0]}.`);
   return notes;
 }
 
-function visibilityOf(sim, sources, totalSearches, decisions) {
+function visibilityOf(sim, sources, totalSearches, decisions, defs = SOURCE_DEFS) {
   const ownedDomains = new Set(sources.filter((s) => s.class === 'owned').map((s) => s.domain));
   const okRuns = sim.runs.filter((r) => !r.error);
   const hasOwned = (r) => r.hits.some((h) => ownedDomains.has(h.domain));
@@ -537,7 +545,7 @@ function visibilityOf(sim, sources, totalSearches, decisions) {
   for (const r of okRuns) for (const h of r.hits) { byClass[classOf[h.domain]]++; hitsTotal++; }
   for (const k of Object.keys(byClass)) byClass[k] = share(byClass[k], hitsTotal);
   const compCount = {};
-  for (const r of okRuns) for (const d of new Set(r.hits.map((h) => h.domain))) if (classOf[d] === 'out-of-reach' && SOURCE_DEFS.find((x) => x.domain === d)?.comps.length) compCount[d] = (compCount[d] || 0) + 1;
+  for (const r of okRuns) for (const d of new Set(r.hits.map((h) => h.domain))) if (classOf[d] === 'out-of-reach' && defs.find((x) => x.domain === d)?.comps.length) compCount[d] = (compCount[d] || 0) + 1;
   const topCompetitors = Object.entries(compCount).map(([domain, n]) => ({ domain, share: share(n, okRuns.length) })).sort((a, b) => b.share - a.share).slice(0, 5);
   const avgOwnedRank = ownedRuns.length
     ? round1(ownedRuns.reduce((a, r) => a + Math.min(...r.hits.filter((h) => ownedDomains.has(h.domain)).map((h) => h.rank)), 0) / ownedRuns.length)
@@ -663,4 +671,79 @@ export function makeFocus(round, sales, mode = 'demo') {
     basedOn: sales.map((s) => ({ domain: s.domain, conversions: s.conversions, earningsCents: s.earningsCents })),
     testData: true,
   };
+}
+
+// ---------- long variant (?mock=long): 24 dates, ~200 independent sources, 22 queries ----------
+
+export const LONG_DATES = Array.from({ length: 24 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}-03`);
+
+// 22 questions, 3 of them name the product (two comparisons and one brand question).
+const LONG_QUERIES = [...QUERY_DEFS.filter((_, i) => ![13, 21, 22].includes(i)), Q('privacy friendly analytics for an agency with many client sites', 'use-case', 'agencies', 'agency')].map((q, i) => ({
+  ...q,
+  id: `q${String(i + 1).padStart(2, '0')}`,
+}));
+
+const WORDS_A = ['pixel', 'stack', 'growth', 'indie', 'saas', 'dev', 'data', 'web', 'privacy', 'metric', 'launch', 'bootstrap', 'cloud', 'open', 'founder', 'audience', 'tracker', 'insight', 'micro', 'solo'];
+const WORDS_B = ['weekly', 'digest', 'review', 'guide', 'lab', 'notes', 'hub', 'journal', 'radar', 'tools', 'daily', 'compass', 'workshop', 'bench', 'files', 'report', 'collective', 'desk', 'watch', 'letter'];
+const TLDS = ['com', 'io', 'net', 'org', 'dev', 'co', 'blog'];
+const KINDS = ['blog', 'blog', 'blog', 'newsletter', 'newsletter', 'review-site', 'directory', 'forum', 'comparison-site', 'video', 'news'];
+const INTENTS = ['need', 'use-case', 'category', 'comparison', 'alternative', 'budget', 'brand'];
+const OWNERS = ['Anna Virtanen', 'Marcus Ellison', 'Priya Nair', 'Tomás Herrera', 'Linh Tran', 'Oskar Lund', 'Fatima Zahra', 'Daniel Brooks', 'Ines Moreau', 'Kenji Watanabe'];
+const TITLES = ['Privacy-friendly analytics tools compared', 'What I use instead of Google Analytics', 'Cookieless tracking for small sites', 'Web analytics for indie hackers', 'Best lightweight analytics in 2026', 'GDPR-friendly analytics without a banner', 'Analytics stack for a bootstrapped SaaS', 'Self-hosted analytics worth running', 'Analytics tools under 20 euro a month', 'Alternatives to Google Analytics 4'];
+const LONG_NAMES = [
+  'the-independent-privacy-and-analytics-review.com',
+  'bootstrapped-saas-founders-weekly-digest.beehiiv.com',
+  'open-source-web-analytics-comparison-hub.org',
+  'small-business-website-tools-and-reviews.net',
+  'marketing-analytics-for-solo-founders.substack.com',
+];
+const slugOf = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+/** Source definitions for ?mock=long: the hand-written ones (offers limited) plus generated independents. */
+function buildLongDefs() {
+  const rand = rng(2024);
+  const pick = (a) => a[Math.floor(rand() * a.length)];
+  const base = SOURCE_DEFS.map((d) => (d.cls !== 'independent' ? d : { ...d, offer: d.fit >= 0.5 && d.domain !== 'privacyguides.org' }));
+  const out = [];
+  const used = new Set(base.map((d) => d.domain));
+  for (let i = 0; i < 195; i++) {
+    let domain = i < LONG_NAMES.length ? LONG_NAMES[i] : `${pick(WORDS_A)}${pick(WORDS_B)}.${pick(TLDS)}`;
+    if (used.has(domain)) domain = `${pick(WORDS_A)}-${pick(WORDS_B)}-${i}.${pick(TLDS)}`;
+    used.add(domain);
+    const hot = i % 19 === 5; // high-scoring sources that are poor partners: no offer
+    const offered = i === 40 || i === 90 || i === 140;
+    const owner = rand() < 0.65 ? pick(OWNERS) : undefined;
+    const aff = Object.fromEntries([pick(INTENTS), pick(INTENTS), pick(INTENTS)].map((k) => [k, round1(0.8 + rand() * 1.4)]));
+    const pages = Array.from({ length: 1 + Math.floor(rand() * 3) }, (_, k) => {
+      const t = pick(TITLES);
+      return [`/${slugOf(t)}${k ? '-' + (k + 1) : ''}`, t];
+    });
+    out.push({
+      domain, cls: 'independent', kind: pick(KINDS),
+      rel: round2(0.4 + rand() * 0.5),
+      fit: offered ? round2(0.55 + rand() * 0.2) : round2(0.05 + rand() * 0.22),
+      pos: round2(hot ? 0.75 + rand() * 0.2 : 0.15 + rand() * 0.6),
+      base: round2(hot ? 0.3 + rand() * 0.1 : 0.04 + rand() ** 2 * 0.2),
+      aff,
+      trend: pick(['steady', 'steady', 'rising', 'fading', 'new', 'oneoff']),
+      mentions: rand() < 0.4,
+      comps: rand() < 0.5 ? [pick(['Matomo', 'Fathom', 'Google Analytics'])] : [],
+      owner,
+      ...(owner && rand() < 0.5 ? { email: `hello@${domain.split('.')[0].slice(0, 24)}.example` } : {}),
+      rec: rand() < 0.8, affl: offered || rand() < 0.3, disc: offered || rand() < 0.2,
+      offer: offered,
+      pages,
+      note: hot ? 'Large, well-read site. The publisher sets partner terms, so a small vendor has little to offer it.' : owner ? 'Small site with a named author. Little evidence of affiliate partnerships.' : 'No named owner and no contact page found.',
+    });
+  }
+  return [...base, ...out];
+}
+
+export const LONG_OPTIONS = { queryCount: 22, months: 24, maxResults: 10 };
+
+let longDefs;
+export const longDefsOnce = () => (longDefs ||= buildLongDefs());
+
+export function buildLongSimulation(cfg = {}) {
+  return buildSimulation({ seed: 21, ...cfg, defs: longDefsOnce(), dates: LONG_DATES, queries: LONG_QUERIES, allDecisions: true });
 }
