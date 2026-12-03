@@ -189,6 +189,6 @@ function numberSteps() {
     if (root.hidden) continue;
     n++;
     const eyebrow = root.querySelector('.eyebrow');
-    if (eyebrow) eyebrow.textContent = eyebrow.textContent.replace(/^\s*\d+\s*·\s*/, `${n} · `);
+    if (eyebrow) eyebrow.textContent = `${n} · ${eyebrow.textContent.replace(/^\s*\d+\s*·\s*/, '')}`;
   }
 }
