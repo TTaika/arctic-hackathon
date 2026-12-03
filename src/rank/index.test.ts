@@ -4,6 +4,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AffiliateSales, RankingResult, Simulation } from '../../shared/types.ts';
 import type { Classification, PartnerResult } from './internal.ts';
 
+/** Set by the fake inspectPartners: the candidate it reports as a vendor. */
+let vendorDomain = '';
+
 vi.mock('./classify.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('./classify.ts')>();
   return {
@@ -34,9 +37,26 @@ vi.mock('./partner.ts', async (importOriginal) => {
   const real = await importOriginal<typeof import('./partner.ts')>();
   return {
     ...real,
+    // The first candidate's pages show it sells its own analytics product (an unlisted competitor).
     inspectPartners: vi.fn(async (_profile, candidates) => {
       const out = new Map<string, PartnerResult>();
-      for (const c of candidates as { domain: string }[]) out.set(c.domain, { partnerFit: 0.5, inspected: true });
+      const list = candidates as { domain: string }[];
+      vendorDomain ||= list[0]?.domain ?? '';
+      list.forEach((c) => {
+        if (c.domain === vendorDomain) {
+          out.set(c.domain, {
+            partnerFit: real.VENDOR_MAX_FIT,
+            inspected: true,
+            signals: {
+              hasIdentifiableOwner: true,
+              recommendsProducts: true,
+              usesAffiliateLinks: false,
+              disclosesAffiliation: false,
+              note: `${real.VENDOR_NOTE_PREFIX} It sells its own web analytics service.`,
+            },
+          });
+        } else out.set(c.domain, { partnerFit: 0.5, inspected: true });
+      });
       return out;
     }),
   };
@@ -69,7 +89,17 @@ describe('rankSources on the Plausible fixture (offline)', () => {
     expect(inspected.length).toBeGreaterThan(0);
     expect(inspected.length).toBeLessThanOrEqual(INSPECT_TOP);
     for (const s of inspected) expect(s.class).toBe('independent');
-    expect(result.sources.every((s) => s.metrics.partnerSignals === undefined)).toBe(true);
+    expect(result.sources.filter((s) => s.metrics.partnerSignals).map((s) => s.domain)).toEqual([vendorDomain]);
+  });
+
+  it('moves a candidate whose pages show it sells its own product to out-of-reach as a vendor', () => {
+    const v = result.sources.find((s) => s.domain === vendorDomain)!;
+    expect(v.class).toBe('out-of-reach');
+    expect(v.kind).toBe('vendor');
+    expect(v.classReason).toContain('competitor, not a partner');
+    expect(v.classReason).toContain('It sells its own web analytics service.');
+    expect(v.offer).toBeUndefined();
+    expect(result.notes.some((n) => n.includes(vendorDomain) && n.includes('out-of-reach'))).toBe(true);
   });
 
   it('gives every independent a breakdown whose weights sum to 1 and points to about the score', () => {

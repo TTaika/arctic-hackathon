@@ -1,5 +1,5 @@
 // Ranks a Simulation and writes the full RankingResult plus a readable top-10 report.
-// Run: node --import tsx src/rank/scripts/report.ts [simulation.json]
+// Run: node --import tsx src/rank/scripts/report.ts [simulation.json | analysis.json]
 // Without an argument it uses the recorded Plausible fixture.
 import '../../../shared/env.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,9 @@ const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'reports');
 
 async function main(): Promise<void> {
   const path = process.argv[2];
-  const sim: Simulation = path ? (JSON.parse(readFileSync(path, 'utf8')) as Simulation) : loadPlausibleFixture();
+  // Accepts a Simulation or an Analysis (which carries its Simulation in `.simulation`).
+  const raw = path ? (JSON.parse(readFileSync(path, 'utf8')) as Simulation | { simulation: Simulation }) : undefined;
+  const sim: Simulation = !raw ? loadPlausibleFixture() : 'simulation' in raw ? raw.simulation : raw;
   const ranking = await rankSources(sim, {
     onProgress: (p) => process.stderr.write(`[${p.done}/${p.total}] ${p.label}\n`),
   });

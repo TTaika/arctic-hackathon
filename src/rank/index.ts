@@ -3,7 +3,7 @@ import type { RankApi, RankedSource, SourceClass, SourceMetrics } from '../../sh
 import { classifySources } from './classify.ts';
 import { computeFocus as focus } from './focus.ts';
 import { aggregate } from './metrics.ts';
-import { inspectPartners } from './partner.ts';
+import { inspectPartners, isVendorOfOwnProduct, VENDOR_NOTE_PREFIX } from './partner.ts';
 import { ASSUMED_PARTNER_FIT as UNINSPECTED_FIT, salesByDomain, salesValue, scoreSource, weightsFor } from './score.ts';
 import { adviseOwned, computeVisibility } from './visibility.ts';
 import type { Aggregate, Classification, PartnerResult } from './internal.ts';
@@ -73,7 +73,13 @@ export const rankSources: RankApi['rankSources'] = async (sim, opts = {}) => {
   // A candidate whose own pages show it sells a product in the category is a competitor, not a partner.
   const demoted = new Map<string, string>();
   for (const [domain, p] of partners) {
-    if (p.sellsCompetingProduct) demoted.set(domain, p.vendorReason || 'Its pages show it sells a competing product.');
+    if (p.sellsCompetingProduct || isVendorOfOwnProduct(p.signals)) {
+      const note = p.signals?.note.slice(VENDOR_NOTE_PREFIX.length).trim();
+      demoted.set(
+        domain,
+        p.vendorReason || `Sells its own product in this category, so it is a competitor, not a partner.${note ? ` ${note}` : ''}`,
+      );
+    }
   }
   if (demoted.size) {
     const before = classOf;

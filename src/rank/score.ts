@@ -36,16 +36,24 @@ export const SALES_WEIGHT = 0.3;
 /** Partner fit used for sources the partner inspection did not fetch. */
 export const ASSUMED_PARTNER_FIT = 0.3;
 
-/** Below this score no offer is suggested. */
-export const OFFER_FLOOR = 35;
+/** Below this score no offer is suggested. A one-off scores about 10 to 15. */
+export const OFFER_FLOOR = 25;
 /** Kinds that rarely become affiliates get an offer only at or above this score. */
-export const STRONG_SCORE = 70;
+export const STRONG_SCORE = 55;
 
+/**
+ * Calibrated on the real Plausible run (24 queries x 12 dates): an independent source rarely
+ * reaches more than a quarter of the queries, so the best independents score about 45 to 50.
+ * Gold also needs steady presence (GOLD_MIN_DATE_SHARE), see buildOffer.
+ */
 export const TIERS: readonly { tier: OfferTier; minScore: number; commissionPct: number }[] = [
-  { tier: 'gold', minScore: 70, commissionPct: 30 },
-  { tier: 'silver', minScore: 50, commissionPct: 20 },
+  { tier: 'gold', minScore: 45, commissionPct: 30 },
+  { tier: 'silver', minScore: 35, commissionPct: 20 },
   { tier: 'bronze', minScore: OFFER_FLOOR, commissionPct: 12 },
 ];
+
+/** Gold also needs the source on at least this share of the simulated dates. */
+export const GOLD_MIN_DATE_SHARE = 0.75;
 
 const UNLIKELY_PARTNER_KINDS: readonly SourceKind[] = ['vendor', 'docs', 'directory'];
 
@@ -119,19 +127,22 @@ export function scoreSource(
   const datesSeen = m.timeline.filter((n) => n > 0).length;
   const dateTotal = m.timeline.length || t.dates;
 
+  // Little evidence: position, relevance, partner fit and gap coverage count for less.
+  const conf = evidenceConfidence(m.appearances, datesSeen, dateTotal);
+  const d: Discount = { conf, words: discountWords(m.appearances, datesSeen, dateTotal, conf) };
   const values: Record<string, { value: number; explanation: string }> = {
     reach: {
       value: clamp01(m.reach),
       explanation: `Appeared in ${m.queriesHit} of ${t.queries} queries (${pct(m.reach)}).`,
     },
-    position: positionFactor(m.position, m.appearances, m.avgRank, m.bestRank, dateTotal),
+    position: discounted(positionFactor(m.position, m.appearances, m.avgRank, m.bestRank), d),
     persistence: {
       value: clamp01(m.persistence * TREND_FACTOR[m.trend]),
       explanation: `Seen on ${datesSeen} of ${dateTotal} dates, ${trendWords(m.trend)}.`,
     },
-    relevance: relevanceFactor(input),
-    partnerFit: partnerFactor(input),
-    gapCoverage: gapFactor(input),
+    relevance: discounted(relevanceFactor(input), d),
+    partnerFit: discounted(partnerFactor(input), d),
+    gapCoverage: discounted(gapFactor(input), d),
   };
   if (sales && 'sales' in weights) {
     values.sales = { value: clamp01(sales.value), explanation: salesSentence(sales.evidence) };
@@ -151,33 +162,58 @@ export function scoreSource(
 
   const score = Math.max(0, Math.min(100, Math.round(total)));
   const reasons = buildReasons(input, breakdown, sales?.evidence);
-  const offer = buildOffer(input.kind, score, breakdown, sales?.evidence);
+  if (conf < THIN_EVIDENCE) {
+    // Say the discount in plain words, as the last of at most four reasons.
+    const thin =
+      m.appearances === 1
+        ? 'It was seen only once, so its rank and fit count for little.'
+        : `It was seen only ${m.appearances} times on ${datesSeen} of ${dateTotal} dates, so its rank and fit count for little.`;
+    reasons.splice(Math.min(reasons.length, 3), reasons.length, thin);
+  }
+  const offer = buildOffer(input.kind, score, breakdown, sales?.evidence, { datesSeen, dateTotal });
   return offer ? { score, breakdown, reasons, offer } : { score, breakdown, reasons };
 }
 
 // ---------- factors ----------
 
-/** How many sightings it takes for position to count fully: one per simulated date. */
-export function evidenceDamp(appearances: number, k: number): number {
-  if (k <= 0) return appearances > 0 ? 1 : 0;
-  return Math.min(1, appearances / k);
+/**
+ * Evidence confidence 0..1: how much the quality factors (position, relevance, partner fit, gap
+ * coverage) may count. Full when the source was seen on every date at least once per date;
+ * sqrt of the mean of (dates seen / dates) and (appearances / dates). Seen once of 12 dates: 0.29.
+ * Reach and persistence already measure the amount of evidence, so they are not discounted.
+ */
+export function evidenceConfidence(appearances: number, datesSeen: number, dateTotal: number): number {
+  if (appearances <= 0) return 0;
+  if (dateTotal <= 0) return 1;
+  const d = Math.min(1, datesSeen / dateTotal);
+  const a = Math.min(1, appearances / dateTotal);
+  return Math.sqrt((d + a) / 2);
 }
 
-function positionFactor(
-  position: number,
-  appearances: number,
-  avgRank: number,
-  bestRank: number,
-  k: number,
-): { value: number; explanation: string } {
+/** Below this confidence the reasons say plainly that the evidence is thin. */
+export const THIN_EVIDENCE = 0.6;
+
+/** Plain words for the discount, e.g. "seen only once, so this counts for 29 %". Empty when there is none. */
+function discountWords(appearances: number, datesSeen: number, dateTotal: number, conf: number): string {
+  if (conf >= 0.995) return '';
+  const seen =
+    appearances === 1
+      ? 'seen only once'
+      : `seen only ${appearances} times on ${datesSeen} of ${dateTotal} dates`;
+  return `${seen}, so this counts for ${pct(conf)}`;
+}
+
+type Discount = { conf: number; words: string };
+
+/** Applies the evidence discount to a factor and appends the plain-words note to its explanation. */
+function discounted(f: { value: number; explanation: string }, d: Discount): { value: number; explanation: string } {
+  if (!d.words || f.value <= 0) return f;
+  return { value: clamp01(f.value * d.conf), explanation: `${f.explanation.replace(/\.$/, '')}; ${d.words}.` };
+}
+
+function positionFactor(position: number, appearances: number, avgRank: number, bestRank: number): { value: number; explanation: string } {
   if (appearances <= 0) return { value: 0, explanation: 'Never appeared, so no position.' };
-  const damp = evidenceDamp(appearances, k);
-  const base = `Average rank ${fmt1(avgRank)} when it appeared, best rank ${bestRank}`;
-  if (damp >= 1) return { value: clamp01(position), explanation: `${base}.` };
-  return {
-    value: clamp01(position * damp),
-    explanation: `${base}; only ${appearances} ${plural(appearances, 'sighting', 'sightings')}, so position counts for ${appearances}/${k}.`,
-  };
+  return { value: clamp01(position), explanation: `Average rank ${fmt1(avgRank)} when it appeared, best rank ${bestRank}.` };
 }
 
 function gapFactor(input: ScoreInput): { value: number; explanation: string } {
@@ -317,10 +353,20 @@ function bestEvidence(evidence?: SourceEvidence[]): SourceEvidence | undefined {
 
 // ---------- offer ----------
 
-function buildOffer(kind: SourceKind, score: number, breakdown: ScoreFactor[], sales?: SalesEvidence): Offer | undefined {
+function buildOffer(
+  kind: SourceKind,
+  score: number,
+  breakdown: ScoreFactor[],
+  sales: SalesEvidence | undefined,
+  seen: { datesSeen: number; dateTotal: number },
+): Offer | undefined {
   if (score < OFFER_FLOOR) return undefined;
   if (UNLIKELY_PARTNER_KINDS.includes(kind) && score < STRONG_SCORE) return undefined;
-  const tier = TIERS.find((t) => score >= t.minScore);
+  // Gold needs steady presence; a source seen on one date gets bronze at most.
+  const steady = seen.dateTotal > 0 && seen.datesSeen >= GOLD_MIN_DATE_SHARE * seen.dateTotal;
+  const maxTier: OfferTier = seen.datesSeen <= 1 ? 'bronze' : steady ? 'gold' : 'silver';
+  const allowed = TIERS.slice(TIERS.findIndex((t) => t.tier === maxTier));
+  const tier = allowed.find((t) => score >= t.minScore);
   if (!tier) return undefined;
 
   const top = [...breakdown]
@@ -342,7 +388,12 @@ function buildOffer(kind: SourceKind, score: number, breakdown: ScoreFactor[], s
     : '';
   // A condition of the offer, not a claim about the site: open affiliation is a ground rule.
   const disclosure = ' The offer requires the partner to disclose the commission to its readers.';
-  return { tier: tier.tier, commissionPct: tier.commissionPct, reasoning: `${lead}${why}${salesNote}${disclosure}` };
+  const byScore = TIERS.find((t) => score >= t.minScore)!;
+  const capped =
+    byScore.tier !== tier.tier
+      ? ` Its score alone would mean ${byScore.tier}, but it was seen on only ${seen.datesSeen} of ${seen.dateTotal} dates.`
+      : '';
+  return { tier: tier.tier, commissionPct: tier.commissionPct, reasoning: `${lead}${why}${capped}${salesNote}${disclosure}` };
 }
 
 function offerPhrase(f: ScoreFactor): string | undefined {
