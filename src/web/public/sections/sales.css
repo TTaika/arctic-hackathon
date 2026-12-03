@@ -1,1 +1,8 @@
 /* Styles for sections/sales.js. Prefix classes with .sales- */
+.sales-block { margin-top: 20px; }
+.sales-block h3 { margin: 0 0 8px; font-size: 15px; }
+.sales-weights { display: flex; flex-wrap: wrap; gap: 6px; }
+.sales-up { color: var(--ok); }
+.sales-down { color: var(--bad); }
+.sales-reasons { margin: 0 0 12px; padding-left: 20px; }
+.sales-cta { margin-top: 12px; }
