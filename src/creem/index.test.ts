@@ -198,3 +198,67 @@ describe('createTestCheckout', () => {
     expect(res).toEqual({ checkoutUrl: 'https://checkout.creem.io/ch_1', mode: 'test' });
   });
 });
+
+describe('createSubscriptionCheckout', () => {
+  const sub = {
+    id: 'prod_sub',
+    name: 'LIFO Agent Visibility',
+    price: 14900,
+    currency: 'EUR',
+    status: 'active',
+    externalId: 'lifo-agent-visibility',
+  };
+
+  it('reuses the active subscription product and checks out with its id', async () => {
+    m.productsSearch.mockResolvedValue(pages([{ ...sub, id: 'prod_old', status: 'archived' }, sub]));
+    m.checkoutsCreate.mockResolvedValue({ id: 'ch_2', checkoutUrl: 'https://checkout.creem.io/ch_2' });
+    const res = await creem.createSubscriptionCheckout();
+    expect(m.productsSearch).toHaveBeenCalledWith({ externalId: 'lifo-agent-visibility', pageSize: 10 });
+    expect(m.productsCreate).not.toHaveBeenCalled();
+    expect(m.checkoutsCreate).toHaveBeenCalledWith({ productId: 'prod_sub' });
+    expect(res).toEqual({ checkoutUrl: 'https://checkout.creem.io/ch_2', mode: 'test' });
+  });
+
+  it('creates a monthly recurring 149 EUR product when it is missing, and caches it', async () => {
+    m.productsSearch.mockResolvedValue(pages([]));
+    m.productsCreate.mockResolvedValue({ headers: {}, result: { ...sub, id: 'prod_new' } });
+    m.checkoutsCreate.mockResolvedValue({ id: 'ch_3', checkoutUrl: 'https://checkout.creem.io/ch_3' });
+    await creem.createSubscriptionCheckout();
+    await creem.createSubscriptionCheckout();
+    expect(m.productsCreate).toHaveBeenCalledOnce();
+    expect(m.productsCreate.mock.calls[0][0].createProductRequestEntity).toMatchObject({
+      externalId: 'lifo-agent-visibility',
+      name: 'LIFO Agent Visibility',
+      price: 14900,
+      currency: 'EUR',
+      billingType: 'recurring',
+      billingPeriod: 'every-month',
+      taxCategory: 'saas',
+      status: 'active',
+    });
+    expect(m.productsSearch).toHaveBeenCalledOnce();
+    expect(m.checkoutsCreate).toHaveBeenLastCalledWith({ productId: 'prod_new' });
+  });
+
+  it('does not touch the demo product', async () => {
+    m.productsSearch.mockImplementation(async ({ externalId }: { externalId: string }) =>
+      pages(externalId === 'affiliate-radar-demo' ? [product] : [sub]),
+    );
+    m.checkoutsCreate.mockResolvedValue({ id: 'ch', checkoutUrl: 'https://checkout.creem.io/ch' });
+    await creem.createSubscriptionCheckout();
+    await creem.createTestCheckout('ACODE');
+    expect(m.checkoutsCreate.mock.calls).toEqual([[{ productId: 'prod_sub' }], [{ productId: 'prod_1', affiliateCode: 'ACODE' }]]);
+  });
+
+  it('throws without a key and never calls CREEM', async () => {
+    delete process.env.CREEM_API_KEY;
+    await expect(creem.createSubscriptionCheckout()).rejects.toThrow(/CREEM_API_KEY is not set/);
+    expect(m.ctor).not.toHaveBeenCalled();
+  });
+
+  it('throws when CREEM returns no checkout_url', async () => {
+    m.productsSearch.mockResolvedValue(pages([sub]));
+    m.checkoutsCreate.mockResolvedValue({ id: 'ch_4' });
+    await expect(creem.createSubscriptionCheckout()).rejects.toThrow(/ch_4 without a checkout_url/);
+  });
+});
