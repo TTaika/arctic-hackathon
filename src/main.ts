@@ -10,10 +10,11 @@ import { ROOT, readJson, writeJson } from '../shared/cache.ts';
 import { env } from '../shared/env.ts';
 import { timeMachineStatus } from '../shared/keenable.ts';
 import { llmConfigured } from '../shared/llm.ts';
-import type { Analysis, AnalysisOptions, AnalysisSummary, Focus, InviteRequest, ProductInput } from '../shared/types.ts';
+import type { Analysis, AnalysisOptions, AnalysisSummary, Focus, InviteRequest, ProductInput, Watch } from '../shared/types.ts';
 import * as creem from './creem/index.ts';
 import * as rank from './rank/index.ts';
 import * as sim from './sim/index.ts';
+import { monitorResults, watchCategory } from './sim/monitors.ts';
 
 const analyses = new Map<string, Analysis>();
 const index = readJson<string[]>('analyses/index.json') ?? [];
@@ -210,6 +211,25 @@ app.post('/api/analyses/:id/rerun', (c) => {
   save(a);
   void runAnalysis(a);
   return c.json({ id: a.id }, 201);
+});
+
+// Keeps watching: creates (or reuses) one Keenable monitor for the category and reads what it found.
+// Safe to call again; it is also the refresh.
+app.post('/api/analyses/:id/watch', async (c) => {
+  const a = analyses.get(c.req.param('id'));
+  if (!a?.profile || !a.simulation) return c.json({ error: 'analysis not found or not simulated yet' }, 404);
+  const { id, topic } = await watchCategory(a.profile, a.simulation.queries);
+  const pages = await monitorResults(id);
+  const classOf = new Map((a.ranking?.sources ?? []).map((s) => [s.domain, s.class]));
+  const watch: Watch = {
+    monitorId: id,
+    topic,
+    checkedAt: new Date().toISOString(),
+    pages: pages.map((p) => ({ ...p, knownAs: classOf.get(p.domain) ?? null })),
+  };
+  a.watch = watch;
+  save(a);
+  return c.json(watch);
 });
 
 app.get('/api/creem/status', async (c) => c.json(await creem.status()));
