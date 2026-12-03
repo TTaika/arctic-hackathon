@@ -2,16 +2,17 @@
 
 Updated by the leader after every merge, contract change or new blocker. A new leader session reads this first.
 
-- Updated: 2026-12-03T15:57+02:00
-- Deadline: 17:30. Freeze was sent 15:44; at 15:45 the human asked for two more things, which override it (below).
+- Updated: 2026-12-03T16:14+02:00
+- Deadline: 17:30. Freeze was sent 15:44; the human has since asked for changes, which override it (below). Managers take bug fixes only.
 - PLAN (human, 15:25): no live CREEM invite and sale loop; CREEM's affiliate program is live-mode only. Invitations and sales are labelled test data made by the app (shared/demo-affiliates.ts, default; AFFILIATE_MODE=creem keeps the real path). The Subscribe button is a real CREEM test-mode checkout.
-- HUMAN 15:45: demo product should be something simple that an agent would buy. Leader ran Carrd (c6759f93) and UptimeRobot (9ff793df), 24 dates each. Carrd is the demo product now (leader's pick, human not yet confirmed): 291 independent, 14 offers (2 gold, 4 silver, 8 bronze), agent chose Carrd most often (3 of 20). UptimeRobot is weak (1 offer): do not show. Fallback: SavvyCal 296165f2 (24 dates, clean), 84198036 (12 dates, with test invites, sales, focus) and its round 2 aad447d1. Do NOT show 6dc8311a.
-- HUMAN 15:50: show at the top of the page the share of results that are own / partner-able / competitors, how many more agents could find or buy the product (percentages), and the best affiliates. DONE: `shared/opportunity.ts` (contract v8, `analysis.opportunity`, counted on each GET) and the UI section "At a glance" (merged f5e7698, checked by screenshot on Carrd, SavvyCal and Tally). IN PROGRESS: a wording fix for the "Best affiliates" rows (message 231 to wallinelias-manager): merge when [done] arrives; the page is demo-ready without it.
-- Contract version: v8. All wired in src/main.ts.
-- Last merge: main f5e7698 (pushed): UI 8738d7d, At a glance section. Check passes (253 tests).
-- Smoke test: passed at f5e7698 (now also checks the headline numbers).
+- DEMO PRODUCT (human: "a simple tool that an AI agent would need", then "do one analysis for CREEM"): CREEM, analysis 2f7e4991 (24 dates, 576 searches; 196 independent, 7 offers: 2 silver, 5 bronze; agent chose CREEM most often, 5 of 18). Human has not yet confirmed CREEM over Verda. Others finished, same day: Verda f0e90469 (6 offers, 2 gold; datacrunch.io, Verda's former site, is counted as a competitor there) and its rerun 663cfa79 with datacrunch.io as owned (check it finished); Carrd c6759f93 (has test invites and sales from QA); SavvyCal 296165f2, 84198036 (+ round 2 aad447d1). Weak, do not show: UptimeRobot 9ff793df, Firecrawl cba283ea, AgentMail 94fb2dfe, SavvyCal round 2 6dc8311a.
+- UI (human 15:50 and 15:58): the page opens on three things only (what agents read, how many more could find or buy, best affiliates) from `analysis.opportunity` (shared/opportunity.ts, contract v8); everything else is behind "Show details" (`?details=1`). Human chose: nothing else on the main page.
+- Contract v9: `ProductInput.ownedDomains` (extra owned domains, e.g. a former brand's site), merged into the profile in src/main.ts.
+- Contract version: v9. All wired in src/main.ts.
+- Last merge: main e1599cf (pushed): rank a465a9a (partner note treats page text as untrusted), UI 510ef48 (invitation cards), UI 4063c86 (simple page). Check passes (258 tests).
+- Smoke test: passed at 096f6df.
 - Not yet merged: nothing. Open blockers: none. In progress: nothing.
-- QA: a browser click-through of the demo path on real data (Tally, 1440x900) passed all 7 steps with no console errors or failed requests: expand a source, select three, draft message, create test invitations, load test sales, Subscribe (real CREEM test checkout URL). Screenshots: scratchpad/qa/.
+- QA: 9-step browser click-through of the simple page and the details on Carrd (1440x900) passed, no console errors or failed requests. Loading test sales took 102 s while four analyses ran: do not start an analysis during the demo. Screenshots: scratchpad/qa2/.
 - Known leftovers, not being fixed: quo.com (a business-phone vendor's blog) is independent with a silver offer in the demo run; softwarefinder.com has no offer; propicked.com and prospeo.io are absent on the last 2 dates and keep their offers (the rule is 3). The heatmap's "top 15" is by appearances, the ranked table by score.
 - Demo script: docs/demo-script.md.
 - Dev server: `npx tsx src/main.ts` on port 3000; restart with `kill $(lsof -ti tcp:3000)` then start in background. Do not restart while an analysis runs.

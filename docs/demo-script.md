@@ -1,9 +1,9 @@
 # Demo script (about 4 minutes)
 
-Product: Carrd, a builder for simple one-page websites, from 19 USD a year. Something an agent
-buys on its own: cheap, self-serve, no sales call. App: http://localhost:3000/?id=c6759f93
-(576 searches, 24 dates). Start the server with `npx tsx src/main.ts`. Everything on screen is a
-real Keenable result unless the page says "test data".
+Product: CREEM itself, the payments and merchant-of-record tool an AI agent needs to sell and get
+paid. App: http://localhost:3000/?id=2f7e4991 (576 searches, 24 dates). Start the server with
+`npx tsx src/main.ts`. Everything on screen is a real Keenable result unless the page says
+"test data". The page opens on three things only; "Show details" opens the rest.
 
 ## 1. The problem (20 s)
 
@@ -11,45 +11,45 @@ Buying is moving to AI agents. An agent asks a search index, reads a few pages a
 product is not in those pages, it does not exist for the agent. We show a company what agents read
 about its market, and turn the best independent sources into disclosed affiliates.
 
-## 2. At a glance (40 s) - the first section
+## 2. The three numbers (50 s) - the page as it opens
 
-- What agents read: of 5760 search results, 5 % are Carrd's own site, 25 % are independent sources
-  Carrd could partner with, 70 % are competitors and others out of reach.
-- Found: an agent meets Carrd in 18 % of searches today. If the 14 proposed affiliates covered
-  Carrd, that is up to 36 %: about twice as many. It is an upper bound counted from the searches, not a
-  sales forecast. The ceiling with every independent source is 77 %.
-- Bought: the agent chose Carrd in 3 of 20 simulated purchases (15 %). In 13 of 20 (65 %) it never
-  considered Carrd, because it did not find it.
-- Best affiliates: sitebuilderreport.com, zapier.com, nocode.mba, then PCMag and TechRadar.
+- What agents read: of 5,760 search results, 10 % are CREEM's own site, 13 % are independent
+  sources CREEM could partner with, 77 % are competitors and others out of reach.
+- Found: an agent meets CREEM in 30 % of searches today, and in up to 35 % if the 7 proposed
+  affiliates covered it. That is an upper bound counted from the searches, not a sales forecast.
+  The ceiling with every independent source is 59 %.
+- Bought: the agent chose CREEM in 5 of 18 simulated purchases (28 %), more than any other product;
+  Paddle came second with 4. In 9 of 18 it never considered CREEM, because it did not find it.
+- Best affiliates: supastarter.dev and fintechspecs.com at silver, five more at bronze. No source
+  earns gold: none is both steady over the two years and still there in recent months.
 
-## 3. Search like an agent, over time (30 s) - sections Simulation and Visibility
+## 3. Show details: search like an agent, over time (30 s) - Simulation and Visibility
 
 - We wrote 24 searches a buying agent would make for this need: 7 kinds, from "need" to "brand".
 - Keenable ran each on 24 monthly dates with Time Machine: 576 searches, the web as it stood then.
-- Carrd is found on 98 % of searches that name it, and on none of the "alternative to Wix or
-  Squarespace" and use-case searches. Wix is in 35 % of all searches.
+- CREEM is found on 98 % of searches that name it, and on 5 % of searches that describe the need
+  without a name. Paddle is in 49 % of all searches.
 
-## 4. What the agent bought (30 s) - section Purchases
+## 4. What the agent bought (30 s) - Purchases
 
 - We let an agent read the top results of each search and decide. No product was marked as ours.
-- Carrd was chosen most often, 3 times. The other purchases are spread over more than ten
-  products, such as Heya, Black Nile and Cuttly, and twice the agent found nothing to buy.
-  When agents find Carrd, they pick it. The problem is being found.
+- Where it found CREEM it bought CREEM. Where it did not, it bought someone else for things CREEM
+  does: Tanso for "billing backend an AI coding agent can operate via API", Rekomi for an affiliate
+  program with automatic payouts, Pocketsflow for an MCP server that creates checkouts.
 
-## 5. Who showed up over time (30 s) - section Over time
+## 5. Who showed up over time (20 s) - Over time
 
-- The heatmap is the reason one search is a weak basis. Between May and June 2026, 5 of the 15
-  most-seen independent sources stopped appearing and 5 new ones took their place.
-- experte.com was in the results every month until August 2026 and then vanished: it gets no offer.
+- The heatmap is the reason one search is a weak basis. supastarter.dev was seen on 16 of 24
+  dates and is fading; fintechspecs.com only exists in the results since June 2026.
 
-## 6. The ranked affiliates (50 s) - section Sources
+## 6. The ranked affiliates (50 s) - Sources
 
 - Every independent source has a score with its reasons: reach, position, persistence with more
   weight on recent months, relevance, partner fit, gap coverage, and influence on purchases.
-- Open sitebuilderreport.com: seen on all 24 dates, run by a named person, already discloses
-  affiliate links. The evidence lists every search and date. The offer follows from the score.
-- Competitors and off-topic company pages are out of reach. Of 291 independent sources, 14 get an
-  offer: 2 gold, 4 silver, 8 bronze.
+- Open supastarter.dev: it already compares CREEM with Paddle, Lemon Squeezy and Polar. The
+  evidence lists every search and date. The offer follows from the score.
+- Competitors and off-topic company pages are out of reach. Of 196 independent sources, 7 get an
+  offer: 2 silver, 5 bronze.
 
 ## 7. Invitations and sales (40 s) - sections Invite and Sales
 
@@ -69,6 +69,9 @@ about its market, and turn the best independent sources into disclosed affiliate
 
 ## If something breaks
 
-- Fallback product: SavvyCal, http://localhost:3000/?id=296165f2 (24 dates). A 12-date SavvyCal run
-  with test invitations, test sales and a round 2 is at ?id=84198036.
+- Other finished products, same page: Verda, GPU cloud (?id=f0e90469): found in 15 % of searches,
+  up to 32 % with 6 affiliates, 2 at gold. Carrd (?id=c6759f93, has test invitations and sales
+  stored). SavvyCal (?id=296165f2).
+- Do not start a new analysis during the demo: runs share the Keenable and model limits, and
+  loading test sales took over a minute while four were running.
 - Searches and model answers are cached on disk, so a rerun of the same product is fast.
