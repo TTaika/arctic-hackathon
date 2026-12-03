@@ -11,7 +11,9 @@
 .glance-gain { font-weight: 600; margin: 4px 0; }
 .glance-caption { margin-top: 8px; font-style: italic; }
 .glance-best { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; }
-.glance-best-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 88px minmax(40px, 1fr) 180px; gap: 12px; align-items: center; }
+.glance-best-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1.4fr); gap: 2px 12px; align-items: center; }
 .glance-best-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glance-best-offer { white-space: nowrap; }
-.glance-best-row > .small { white-space: nowrap; }
+.glance-best-row > .small { grid-column: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glance-bar-all { background: color-mix(in srgb, var(--accent) 35%, transparent) !important; display: block; height: 100%; }
+.glance-bar-all i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
