@@ -46,6 +46,13 @@ no real money moves, and every invite and sale the app shows is labelled as test
    the next round toward what sold. The same numbers are visible under **Affiliate Hub** in the
    dashboard.
 
+**Outreach and our own subscription.** `npx tsx src/creem/scripts/outreach-demo.ts [analysisId] [domain]`
+prints the personal message for one source of a stored analysis. It is the text that goes with
+the CREEM invitation, written by Claude when `ANTHROPIC_API_KEY` is set and from a template
+otherwise. Read it before you send it. The script then prints a test checkout for our own
+subscription, "LIFO Agent Visibility" at 149 EUR a month. The product (external id
+`lifo-agent-visibility`) is created in the test store on first use.
+
 **Disclosure.** Affiliates earn a commission on sales they refer. That relationship is disclosed
 to readers. Nothing in this app suggests hiding it.
 
