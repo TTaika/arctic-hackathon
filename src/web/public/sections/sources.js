@@ -15,7 +15,7 @@ const FACTOR_COLORS = {
   partnerFit: '#0e8a9a',
   sales: '#c2352b',
 };
-const FACTOR_LABELS = { reach: 'Reach', position: 'Position', persistence: 'Persistence', relevance: 'Relevance', partnerFit: 'Partner fit', sales: 'Sales' };
+const FACTOR_LABELS = { reach: 'Reach', position: 'Position', persistence: 'Persistence', relevance: 'Relevance', partnerFit: 'Partner fit', sales: 'Sales', influence: 'Influence on purchases' };
 const EXTRA_COLORS = ['#d6336c', '#5c940d', '#1971c2', '#e8590c', '#6741d9', '#0b7285', '#a61e4d', '#868e96'];
 const extraColors = new Map();
 const humanize = (f) => {
@@ -158,6 +158,9 @@ function detail(s) {
       h(
         'div',
         {},
+        m.citedIn != null
+          ? h('div', { class: 'sources-block' }, h('h3', {}, 'Cited by buying agents'), h('p', {}, `Cited in ${m.citedIn} simulated ${m.citedIn === 1 ? 'purchase' : 'purchases'}.`))
+          : null,
         s.offer
           ? h(
               'div',
@@ -252,6 +255,8 @@ export function render(root, ctx) {
   }
 
   const showSelect = ui.tab === 'independent';
+  const showCited = full.some((s) => s.metrics.citedIn != null);
+  const cols = (showSelect ? 9 : 6) + (showCited ? 1 : 0);
   const body = [];
   list.forEach((s, i) => {
     const m = s.metrics;
@@ -285,11 +290,12 @@ export function render(root, ctx) {
         h('td', { class: 'num' }, pct(m.reach)),
         h('td', { class: 'num' }, `#${num(m.avgRank, 1)}`),
         h('td', { class: 'num' }, pct(m.persistence)),
+        showCited ? h('td', { class: 'num' }, m.citedIn == null ? '–' : `${m.citedIn} ${m.citedIn === 1 ? 'purchase' : 'purchases'}`) : null,
         showSelect ? h('td', {}, s.offer ? [badge(s.offer.tier, s.offer.tier), ' ', h('strong', {}, `${s.offer.commissionPct} %`)] : h('span', { class: 'muted' }, '–')) : null,
         showSelect ? h('td', { class: 'sources-check' }, cb) : null,
       ),
     );
-    if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: showSelect ? 9 : 6 }, detail(s))));
+    if (open) body.push(h('tr', { class: 'sources-detail-row' }, h('td', { colspan: cols }, detail(s))));
   });
 
   const more = full.length - list.length;
@@ -311,6 +317,7 @@ export function render(root, ctx) {
           h('th', { class: 'num', title: 'Share of searches it appears in' }, 'Reach'),
           h('th', { class: 'num', title: 'Mean rank when it appears' }, 'Position'),
           h('th', { class: 'num', title: 'Share of dates it appears on' }, 'Persistence'),
+          showCited ? h('th', { class: 'num', title: 'Simulated purchases in which the buying agent cited this source' }, 'Cited in') : null,
           showSelect ? h('th', {}, 'Offer') : null,
           showSelect ? h('th', {}, 'Invite') : null,
         ),
