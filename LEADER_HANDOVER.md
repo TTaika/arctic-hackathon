@@ -2,7 +2,7 @@
 
 Updated by the leader after every merge, contract change or new blocker. A new leader session reads this first.
 
-- Updated: 2026-12-03T16:41+02:00
+- Updated: 2026-12-03T17:00+02:00
 - Deadline: 17:30. Freeze was sent 15:44; the human has since asked for changes, which override it (below). Managers take bug fixes only.
 - PLAN (human, 15:25): no live CREEM invite and sale loop; CREEM's affiliate program is live-mode only. Invitations and sales are labelled test data made by the app (shared/demo-affiliates.ts, default; AFFILIATE_MODE=creem keeps the real path). The Subscribe button is a real CREEM test-mode checkout.
 - DEMO PRODUCT (human: "a simple tool that an AI agent would need", then "do one analysis for CREEM"): CREEM, analysis 2f7e4991 (24 dates, 576 searches; 196 independent, 7 offers: 2 silver, 5 bronze; agent chose CREEM most often, 5 of 18). Human has not yet confirmed CREEM over Verda. Others finished, same day: Verda 663cfa79 (datacrunch.io, its former site, counted as owned: found 24 %, up to 40 % with 7 affiliates, 2 gold; the earlier Verda run f0e90469 counts datacrunch.io as a competitor, do not show); Carrd c6759f93 (has test invites and sales from QA); SavvyCal 296165f2, 84198036 (+ round 2 aad447d1). Weak, do not show: UptimeRobot 9ff793df, Firecrawl cba283ea, AgentMail 94fb2dfe, SavvyCal round 2 6dc8311a.
@@ -14,7 +14,7 @@ Updated by the leader after every merge, contract change or new blocker. A new l
 - Outreach intro fix (creem 40de939) merged; top-3 drafts of CREEM, Verda, Keenable, Carrd are pre-drafted.
 - Contract v9: `ProductInput.ownedDomains` (extra owned domains, e.g. a former brand's site), merged into the profile in src/main.ts.
 - Contract version: v12. All wired in src/main.ts.
-- Last merge: main cffc873 (pushed): UI e91b826 (constant band, timeline). Then leader commit 40adbff. Check passes (270 tests).
+- Last merge: main b0ff871 (pushed): UI a1670be, restyle in the creem.io look (warm off-white, Gasoek One + Geist from Google Fonts, hard bottom edges, peach buttons; brand stays LIFO). Style only. Check passes (270 tests), smoke passes. Checked by screenshot at 1440 px: main page, send popup, research area, start page. Revert with `git revert -m 1 b0ff871` if needed.
 - Smoke test: passed at 40adbff.
 - Not yet merged: nothing. Open blockers: none. In progress: nothing.
 - QA: 9-step browser click-through of the simple page and the details on Carrd (1440x900) passed, no console errors or failed requests. Loading test sales took 102 s while four analyses ran: do not start an analysis during the demo. Screenshots: scratchpad/qa2/.
