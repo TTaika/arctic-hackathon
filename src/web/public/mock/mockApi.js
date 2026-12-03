@@ -1,6 +1,6 @@
-// Mock API with the same interface as realApi in ../api.js. Variant: '1' (full), 'thin', 'error'.
+// Mock API with the same interface as realApi in ../api.js. Variant: '1' (full), 'thin', 'long', 'creem', 'error'.
 // Backed by fixture.js. State lives in memory for the page's lifetime.
-import { PRODUCT, PROFILE, DATES, TODAY, buildSimulation, rankSources, makeSales, makeFocus } from './fixture.js';
+import { PRODUCT, PROFILE, DATES, TODAY, buildSimulation, rankSources, makeSales, makeFocus, buildLongSimulation, longDefsOnce, LONG_OPTIONS } from './fixture.js';
 
 const RUN_MS = 8000;
 const STAGES = [
@@ -20,6 +20,8 @@ const THIN_DOMAINS = ['plausible.io', 'google.com', 'matomo.org', 'alternativeto
 
 export function createMockApi(variant) {
   const thin = variant === 'thin';
+  const long = variant === 'long';
+  const defsFor = () => (long ? longDefsOnce() : undefined);
   const errorVariant = variant === 'error';
   // Default is the server's demo mode (made-up test data). ?mock=creem keeps the CREEM-style records.
   const mode = variant === 'creem' ? 'creem' : 'demo';
@@ -31,10 +33,12 @@ export function createMockApi(variant) {
   function fullAnalysis(id, { round = 1, parentId, withSales = false, parentFocus, createdAt, input = PRODUCT, thinData = thin } = {}) {
     const sales = withSales ? makeSales(undefined, mode) : undefined;
     const focus = withSales ? makeFocus(round, sales, mode) : undefined;
-    const sim = thinData
+    const sim = long
+      ? buildLongSimulation({ focus: round > 1 ? parentFocus || makeFocus(round, makeSales(undefined, mode), mode) : undefined, seed: round > 1 ? 22 : 21 })
+      : thinData
       ? buildSimulation({ queryCount: 8, sourceDomains: THIN_DOMAINS, density: 0.4, method: 'published-before', seed: 11, decisionLimit: 3, customerWins: false })
       : buildSimulation({ focus: round > 1 ? parentFocus || makeFocus(round, makeSales(undefined, mode), mode) : undefined, seed: round > 1 ? 9 : 7 });
-    const ranking = rankSources(sim, sales);
+    const ranking = rankSources(sim, sales, defsFor());
     if (thinData) {
       // Some independent sources have no offer: too little evidence to suggest a tier.
       let i = 0;
@@ -44,7 +48,7 @@ export function createMockApi(variant) {
       id,
       createdAt: createdAt || new Date().toISOString(),
       input,
-      options: thinData ? { ...OPTIONS, queryCount: 8 } : { ...OPTIONS },
+      options: long ? { ...LONG_OPTIONS } : thinData ? { ...OPTIONS, queryCount: 8 } : { ...OPTIONS },
       status: 'done',
       affiliateMode: mode,
       progress: { done: sim.stats.planned, total: sim.stats.planned, label: 'Done' },
@@ -131,7 +135,7 @@ export function createMockApi(variant) {
     } else if (status === 'searching') {
       const n = Math.round(f * total);
       const qi = Math.min(q.length - 1, Math.floor(f * q.length));
-      out.progress = { done: n, total, label: `Searching "${q[qi].text}" as of ${DATES[Math.min(DATES.length - 1, Math.floor(((f * total) % DATES.length)))]}` };
+      out.progress = { done: n, total, label: `Searching "${q[qi].text}" as of ${final.simulation.dates[Math.min(final.simulation.dates.length - 1, Math.floor((f * total) % final.simulation.dates.length))]}` };
       out.profile = final.profile;
       const ran = final.simulation.runs.slice(0, n);
       out.simulation = {
@@ -233,7 +237,7 @@ export function createMockApi(variant) {
       a.invites = a.invites.map((i) => ({ ...i, status: accepted.includes(i.domain) ? 'accepted' : i.status }));
       a.sales = sales;
       a.focus = makeFocus(a.round + 1, sales, mode);
-      a.ranking = rankSources(a.simulation, sales);
+      a.ranking = rankSources(a.simulation, sales, defsFor());
       return clone({ invites: a.invites, sales: a.sales, focus: a.focus, ranking: a.ranking });
     },
 
