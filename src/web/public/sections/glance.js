@@ -79,7 +79,17 @@ function howManyBuy(b) {
 
 function bestAffiliates(o, ctx) {
   const top = (o.best || []).slice(0, 5);
-  const max = Math.max(0.0001, ...top.map((b) => b.addedShare || 0));
+  // Bars scale by the searches a source appears in; the part without any own page is drawn stronger.
+  const max = Math.max(1, ...top.map((b) => b.searches || 0));
+  const barOf = (b) => {
+    const all = b.searches || 0;
+    const added = all ? ((b.addedSearches || 0) / all) * 100 : 0;
+    return h(
+      'div',
+      { class: 'bar', title: `${n(all)} searches, ${n(b.addedSearches)} of them without you` },
+      h('span', { class: 'glance-bar-all', style: `width:${((all / max) * 100).toFixed(1)}%` }, h('i', { style: `width:${added.toFixed(1)}%` })),
+    );
+  };
   return h(
     'div',
     { class: 'card glance-card' },
@@ -94,12 +104,13 @@ function bestAffiliates(o, ctx) {
               { class: 'glance-best-row' },
               h('div', { class: 'glance-best-name' }, h('strong', { title: b.domain }, b.domain)),
               h('div', { class: 'glance-best-offer' }, badge(b.tier, b.tier), ` ${b.commissionPct} %`),
-              h('div', { class: 'bar' }, h('span', { style: `width:${(((b.addedShare || 0) / max) * 100).toFixed(1)}%` })),
-              h('div', { class: 'small muted' }, `adds ${p(b.addedShare)} of searches (${n(b.addedSearches)})`),
+              barOf(b),
+              h('div', { class: 'small muted' }, `in ${n(b.searches)} searches · ${n(b.addedSearches)} of them without you`),
             ),
           ),
         )
       : h('p', { class: 'muted' }, 'No source has an offer yet.'),
+    top.length ? h('p', { class: 'small muted' }, 'Ranked by score: steadiness, position and fit count, not only reach.') : null,
     o.found.affiliates
       ? h('button', { class: 'link', onclick: () => ctx.scrollTo('sources') }, `All ${n(o.found.affiliates)} with evidence →`)
       : null,
